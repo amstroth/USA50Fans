@@ -6,7 +6,7 @@ import {api,dateLabel,number} from './api';
 import {CropPhoto,preparePhoto,PROFILE_IMAGE_ACCEPT} from './photo-crop';
 import {Spread} from './post-media';
 import {PostCard} from './social';
-import {profileTabs,profilePosts} from './social-browsing.mjs';
+import {profileTabs,profilePosts,isTextPost} from './social-browsing.mjs';
 import {FriendActions} from './fan-messages';
 import {isFan} from './fan-state';
 export function AccountAccess({posting=false}){
@@ -155,7 +155,13 @@ function ProfileEmbedPreview({post}){
 function ProfilePostTile({post,onOpen}){
  return <div className="profile-post-tile">
   <button type="button" className="profile-post-open" onClick={()=>onOpen(post.id)} aria-label={'View '+(post.caption||'post')+' in scrolling profile feed'}>
-   {post.media?<>{post.media.kind==='grid'?<Spread images={post.media.images} layout={post.media.layout}/>:<img src={post.media.poster} loading="lazy" alt={post.media.images?.[0]?.alt||post.caption||'Post cover'}/>}<span className="post-format-badge"><Icon name={({reel:'film',grid:'grid',blog:'blog'})[post.media.kind]||'photos'} size={18}/>{post.media.images?.length}</span></>:post.embedKind==='text'?<span className="text-post-tile"><Icon name="messages" size={18}/><span dir="auto">{post.caption}</span></span>:<><PostThumbnail post={post}/><small>{post.caption?.slice(0,64)}</small></>}
+   {post.media?.kind==='grid'?<Spread images={post.media.images} layout={post.media.layout}/>:
+    post.media?<img src={post.media.poster} loading="lazy" alt={post.media.images?.[0]?.alt||post.caption||'Post cover'}/>:
+    <PostThumbnail post={post}/>}
+   <span className="post-format-badge" aria-hidden="true">
+    <Icon name={({reel:'film',grid:'grid',blog:'blog',carousel:'photos'})[post.media?.kind]||'chain'} size={18}/>
+    {post.media?.images?.length}
+   </span>
   </button>
  </div>;
 }
@@ -219,6 +225,9 @@ function ProfileDetails({profile,idolMember,virtualIdol}){
  const own=data.me?.id===profile.id,isIdol=profile.verifiedIdol;
  const tabs=profileTabs(profile,data.me?.id);
  const items=profilePosts(data.social||{},profile,data.me?.id,tab);
+ // Mixed collections (Saved, Hashtag and Hearted) keep their written posts
+ // in a readable list without creating empty slots in the media gallery.
+ const tiles=items.filter(post=>!isTextPost(post)),written=items.filter(isTextPost);
  async function follow(){if(!data.me){setSelectedProfile(null);return;}if(virtualIdol){message('This idol has not activated their profile yet.');return;}try{await run('/api/social/follow',{userId:profile.id});}catch(err){message(err.message);}}
  function openOshi(id){const idol=Object.values(data?.social?.profiles||{}).find(p=>p?.verifiedIdol&&p.idolId===id);
   navigate('profile');setSelectedProfile(idol?.id||'idol:'+id);
@@ -258,8 +267,17 @@ function ProfileDetails({profile,idolMember,virtualIdol}){
    <FriendActions person={profile} details/>
   </>}</div>
   {tabs.length>1&&<div className="segmented-tabs profile-tabs" role="group" aria-label="Profile posts">{tabs.map(([key,name])=><button key={key} className={tab===key?'selected':''} aria-pressed={tab===key} onClick={()=>{setFeedStart(null);setTab(key);}}>{name}</button>)}</div>}
-  {items.length?<div className="profile-post-grid">{items.map(post=><ProfilePostTile key={post.id} post={post} onOpen={setFeedStart}/>)}</div>:<Empty title="No posts in this section" detail={tab==='saved'?'Tap Save on a post to find it here.':isIdol&&tab==='hashtag'?'Posts with #'+profile.handle+' will appear here.':'This section is empty.'}/>}
-  {feedStart&&items.length>0&&<ProfilePostFeed profile={profile} section={tabs.find(([key])=>key===tab)?.[1]} posts={items} selectedPostId={feedStart} profiles={data?.social?.profiles||{}} onClose={()=>setFeedStart(null)}/>}
+  {tiles.length>0&&<div className="profile-post-grid">{tiles.map(post=>
+   <ProfilePostTile key={post.id} post={post} onOpen={setFeedStart}/>)}</div>}
+  {written.length>0&&<section className="profile-text-feed social-page" aria-label="Text posts">
+   <div className="social-column">{written.map(post=>
+    <PostCard key={post.id} post={post} author={data.social.profiles?.[post.authorId]}/>)}</div>
+  </section>}
+  {!items.length&&<Empty title={tab==='posts'?'No media posts yet':tab==='text'?'No text posts yet':'No posts in this section'}
+   detail={tab==='saved'?'Tap Save on a post to find it here.':isIdol&&tab==='hashtag'?'Posts with #'+profile.handle+' will appear here.':
+    tab==='posts'?'Photos, Reels and shared links appear here.':tab==='text'?'Written updates appear here.':'This section is empty.'}/>}
+  {feedStart&&tiles.some(post=>post.id===feedStart)&&<ProfilePostFeed profile={profile} section={tabs.find(([key])=>key===tab)?.[1]}
+   posts={tiles} selectedPostId={feedStart} profiles={data?.social?.profiles||{}} onClose={()=>setFeedStart(null)}/>}
   {editing&&own&&<EditProfile profile={profile} close={()=>setEditing(false)}/>}
  </main>;
 }

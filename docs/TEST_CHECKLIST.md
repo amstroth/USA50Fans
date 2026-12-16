@@ -41,7 +41,9 @@ iOS safe areas on a device separately.
 
 - Use the purple plus on a phone. Verify seven equally spaced slots, back navigation and a full-screen editor.
 - Check all active idol hashtags, including #Maggie, and verify #Z excludes #Zoe. Verify Maggie is under LA50 and Kellie is absent from NYC50.
-- Select 12 photos, reorder, add alt text and publish a carousel. Verify 13 are rejected.
+- Select 12 photos, reorder, add alt text and publish a carousel. Verify 13 are rejected. Swipe and tap the dots on a phone. Check that the arrows remain available on desktop.
+- Check that profile galleries reach both screen edges and contain only media. Verify text posts remain readable under Text and that saved text posts still open outside the grid.
+- Try a pinch, a double tap and entering text on a phone. Check that the viewport stays at 1×, that scrolling and carousel swipes still work, and that the photo crop slider remains usable.
 - Check portrait and landscape Reel previews. Drag both handles, move a 60-second selection in a longer clip, trim one tenth of a second, preview the loop and select a cover.
 - Tap Grid and Blog as a fan. Dismiss each access popup and verify the draft remains. Confirm a pending application grants neither format.
 - As an approved fansite, preview all Grid layouts. Reframe a tile and verify it in the feed and on the profile. Tap a tile to read the uncropped photo.

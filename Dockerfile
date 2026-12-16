@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package.json ./
 COPY vite.config.mjs ./
 COPY frontend ./frontend
+COPY www/mobile-viewport.js www/mobile-viewport.css ./www/
 COPY social-formats.mjs ./
 COPY social-links.mjs ./
 COPY server.js ./server.js

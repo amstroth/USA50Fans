@@ -118,7 +118,7 @@
  function socialProfileView(){
    const person=getPerson(openSocialProfile),own=store.me?.id===openSocialProfile;
    if(!person)return '<div class="glass panel">This fan profile is not available.</div>';
-   const posts=getPosts().filter(p=>p.authorId===openSocialProfile).sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
+   const posts=getPosts().filter(p=>p.authorId===openSocialProfile&&p.embedKind!=='text'&&p.platform!=='Text').sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
    if(window.USA50RenderFanProfile)return '<button class="text-btn social-back" data-action="social-back">← Back to Social Hub</button>'+window.USA50RenderFanProfile(person,false);
    return '<button class="text-btn social-back" data-action="social-back">← Back to Social Hub</button>'+
       '<section class="glass panel social-public-profile"><div class="social-profile-heading"><div class="social-avatar large">'+e(person.displayName.charAt(0).toUpperCase())+'</div><div><span class="eyebrow">'+e(person.fansite?'APPROVED FANSITE · ':'')+e(person.tier)+'</span><h2>@'+e(person.handle)+'</h2><p>'+e(person.bio||'Fan of USA50 ♡')+'</p></div></div>'+
@@ -126,7 +126,7 @@
       '<div class="social-profile-foot"><span class="social-mini-badge">VIP '+e(person.vipLevel)+'</span><span class="social-mini-badge">'+person.fanXP+' Fan XP</span>'+
       (own?'<button class="btn secondary tiny" data-action="social-edit-bio">Edit bio</button>':store.me?'<button class="btn tiny" data-action="social-follow" data-value="'+e(person.id)+'">'+(person.isFollowing?'Following ✓':'Follow +')+'</button>':'')+'</div></section>'+
       '<div class="social-section-heading"><h2>Fan content grid</h2><small>'+posts.length+' posts</small></div>'+
-      (posts.length?'<div class="social-profile-grid">'+posts.map(p=>'<button class="social-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'"><span class="social-platform-icon">'+(p.media?p.media.kind==='reel'?'▶':'▤':p.embedKind==='text'?'Aa':p.platform==='TikTok'?'♪':'◎')+'</span><strong>'+e(p.caption)+'</strong><small>▲ '+p.upvotes+' · '+e(p.platform)+'</small></button>').join('')+'</div>':'<div class="glass panel">No public posts yet.</div>');
+      (posts.length?'<div class="social-profile-grid">'+posts.map(p=>'<button class="social-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'"><span class="social-platform-icon">'+(p.media?p.media.kind==='reel'?'▶':'▤':p.platform==='TikTok'?'♪':'◎')+'</span><strong>'+e(p.caption)+'</strong><small>▲ '+p.upvotes+' · '+e(p.platform)+'</small></button>').join('')+'</div>':'<div class="glass panel">No public posts yet.</div>');
  }
  const oldCommunity=communityScreen;
  communityScreen=function(){

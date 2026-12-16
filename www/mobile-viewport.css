@@ -1,0 +1,12 @@
+/* Keep page gestures separate from one-finger scrolling and in-app controls. */
+@media (any-pointer:coarse), (max-width:750px){
+ html,body{touch-action:pan-x pan-y;-webkit-text-size-adjust:100%;text-size-adjust:100%}
+ /* Small form inputs cause automatic zoom on focus in mobile Safari. */
+ :is(input:not([type]),input:is([type=text],[type=search],[type=password],[type=email],[type=tel],[type=url],[type=number],[type=date],[type=time],[type=datetime-local]),textarea,select,[contenteditable=true]){
+  font-size:max(16px,1rem)!important;
+ }
+}
+/* Swipe or use the pagination dots on phones and touch tablets. */
+@media (max-width:750px), (hover:none) and (pointer:coarse){
+ .photo-slider>.slide-prev,.photo-slider>.slide-next,.official-links .official-arrows,.official-carousel-controls>button{display:none}
+}

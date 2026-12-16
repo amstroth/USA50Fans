@@ -11,7 +11,6 @@ function pictures(person){
 }
 function postPreview(post){
  if(post.media?.poster)return '<img class="usa50-profile-thumb" src="'+e(post.media.poster)+'" alt="Post cover" loading="lazy">';
- if(post.embedKind==='text')return '<span class="usa50-text-tile">'+e(post.caption)+'</span>';
  const thumbnail=typeof post.thumbnailUrl==='string' && /^https:\/\//i.test(post.thumbnailUrl)?post.thumbnailUrl:null;
  if(thumbnail)return '<img class="usa50-profile-thumb" src="'+e(thumbnail)+'" alt="Thumbnail for '+e(post.caption||'shared post')+'" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true">';
  // TikTok embeds show the video's original poster when provider thumbnail metadata is unavailable.
@@ -24,15 +23,33 @@ function postPreview(post){
  }
  return '<span class="usa50-profile-fallback">'+(post.platform==='TikTok'?'♪':'◎')+'</span>';
 }
+window.USA50ProfileCollection=function(posts,tab){
+ const written=p=>p.embedKind==='text'||p.platform==='Text';
+ const tiles=tab==='text'?[]:posts.filter(p=>!written(p));
+ const text=tab==='posts'?[]:posts.filter(written);
+ const grid=tiles.length?'<div class="usa50-profile-grid">'+tiles.map(p=>
+   '<button class="usa50-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'" aria-label="Open shared post">'+postPreview(p)+
+   '<span class="usa50-profile-platform">'+(p.media?p.media.kind==='reel'?'▶':'▤':p.platform==='TikTok'?'♪':'◎')+'</span></button>').join('')+'</div>':'';
+ const list=text.length?'<div class="usa50-profile-text">'+text.map(p=>
+   '<button type="button" data-action="social-open-post" data-value="'+e(p.id)+'" dir="auto">'+e(p.caption)+'</button>').join('')+'</div>':'';
+ const label=({posts:'media posts',text:'text posts',saved:'saved posts',reposts:'reposts',hearted:'hearted posts'})[tab]||'posts';
+ return '<div class="usa50-profile-collection">'+(grid+list||'<p class="usa50-profile-empty">No '+label+' yet.</p>')+'</div>';
+};
 function gridPosts(person,tab){
- const posts=(store?.social?.posts||[]).filter(p=>tab==='saved'?(store?.social?.savedPostIds||[]).includes(p.id):tab==='reposts'?p.authorId===person.id&&!!p.repostOf:p.authorId===person.id&&!p.repostOf).slice().reverse();
- return posts.length?'<div class="usa50-profile-grid">'+posts.map(p=>'<button class="usa50-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'" aria-label="Open shared post">'+postPreview(p)+'<span class="usa50-profile-platform">'+(p.media?p.media.kind==='reel'?'▶':'▤':p.embedKind==='text'?'Aa':p.platform==='TikTok'?'♪':'◎')+'</span></button>').join('')+'</div>':'<p class="usa50-profile-empty">No '+(tab==='reposts'?'reposts':tab==='saved'?'saved posts':'posts')+' yet.</p>';
+ const mine=person.id===store.me?.id;
+ const saved=mine?new Set(store?.social?.savedPostIds):new Set();
+ const posts=(store?.social?.posts||[]).filter(p=>{
+  if(tab==='saved')return saved.has(p.id);
+  return p.authorId===person.id&&(tab==='text'||!!p.repostOf===(tab==='reposts'));
+ }).reverse();
+ return window.USA50ProfileCollection(posts,tab);
 }
 window.USA50RenderFanProfile=function(person,own){
  if(!person)return '<p class="lead">This profile is unavailable.</p>';
  const mine=store?.me?.id===person.id;
  const ownView=own===true;
- const tabs=[['posts','▦','Posts'],['reposts','↻','Reposts']].concat(mine?[['saved','♡','Saved']]:[]);
+ if(!mine&&profileTab==='saved')profileTab='posts';
+ const tabs=[['posts','▦','Posts'],['text','Aa','Text'],['reposts','↻','Reposts']].concat(mine?[['saved','♡','Saved']]:[]);
  return '<section class="usa50-instagram-profile">'+
  '<div class="usa50-profile-title"><strong>@'+e(person.handle)+'</strong>'+(ownView?'<button class="usa50-profile-menu" data-action="usa50-settings" aria-label="Account settings">'+icon('menu',23)+'</button>':'')+'</div>'+
  '<div class="usa50-profile-main">'+(mine?'<button class="usa50-change-avatar" data-action="usa50-edit-profile" aria-label="Edit profile picture">'+pictures(person)+'</button>':pictures(person))+

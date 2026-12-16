@@ -40,6 +40,7 @@ try{
  await button('Create account').click();
  await page.getByLabel('Display name').fill('Test fan');
  await page.getByLabel('Email').fill('fan@example.test');
+ assert.ok(await page.getByLabel('Email').evaluate(el=>parseFloat(getComputedStyle(el).fontSize)>=16));
  await page.getByLabel('Password').fill(randomUUID());
  await button('Create fan account').click();
  await page.locator('.profile-view').waitFor();
@@ -105,11 +106,12 @@ try{
  await page.locator('.mail-dialog').waitFor({state:'detached'});
  assert.equal(await page.evaluate(()=>document.body.style.overflow),'');
  assert.deepEqual(await page.locator('.official-group').evaluateAll(groups=>groups.map(el=>el.children.length)),[4,4,1]);
- await button('Next official posts').click();
+ assert.equal(await page.locator('.official-arrows').isVisible(),false);
+ await button('Official posts page 2').click();
  await page.locator('[aria-label="Official posts page 2"][aria-current="page"]').waitFor();
- await button('Next official posts').click();
+ await button('Official posts page 3').click();
  await page.locator('[aria-label="Official posts page 3"][aria-current="page"]').waitFor();
- assert.equal(await button('Next official posts').isDisabled(),true);
+ assert.equal(await page.locator('.official-arrows button').first().isVisible(),false);
  await button('Read Jaylene’s latest entry, 1 entry').click();
  await page.waitForURL('**/#/diary/entry1');
  assert.equal(await page.locator('.react-diary-reader-author strong').textContent(),"Jaylene's diary");
@@ -144,13 +146,46 @@ try{
  for(const width of [320,390])await checkLayout(width,true);
  assert.equal(await page.locator('.dev-banner,.social-tour-popup').count(),0);
  assert.deepEqual(await page.locator('.official-page .official-social-grid').evaluateAll(groups=>groups.map(el=>el.children.length)),[4,4,1]);
- await button('Next official posts').click();
+ assert.equal(await page.locator('.official-carousel-controls>button').first().isVisible(),false);
+ await button('Official posts page 2').click();
  await page.locator('.official-carousel-controls small').getByText('Page 2 / 3').waitFor();
  await page.waitForFunction(()=>{const el=document.querySelector('.official-carousel');return Math.abs(el.scrollLeft-el.clientWidth)<1;});
- await button('Next official posts').click();
+ await button('Official posts page 3').click();
  await page.waitForFunction(()=>{const el=document.querySelector('.official-carousel');return Math.abs(el.scrollLeft-2*el.clientWidth)<1;});
+ const text={id:'written',authorId:fixture.me.id,caption:'A text-only update',embedKind:'text',platform:'Text',createdAt:new Date().toISOString()};
+ const src='/assets/portraits/arielle_real.webp';
+ const picture={kind:'carousel',images:[{url:src,alt:'Portrait'}],poster:src,aspect:'fit'};
+ fixture.social.posts=[0,1,2].map(i=>({...text,id:'photo'+i,caption:'Picture '+i,embedKind:'carousel',platform:'USA50',media:picture}));
+ fixture.social.posts.splice(1,0,text);
+ fixture.social.savedPostIds=['written','photo2'];
+ for(const classic of [true,false]){
+  await page.goto(base+(classic?'/index.html?screen=profile':'/react/#/profile'));
+  const profile=page.locator(classic?'.usa50-instagram-profile':'.profile-view');
+  const tab=name=>profile.locator(classic?'.usa50-profile-tabs':'.profile-tabs').getByRole(classic?'tab':'button',{name:new RegExp(name+'$')});
+  const tile=profile.locator(classic?'.usa50-profile-tile':'.profile-post-tile');
+  const list=profile.locator(classic?'.usa50-profile-text':'.profile-text-feed');
+  const grid=profile.locator(classic?'.usa50-profile-grid':'.profile-post-grid');
+  await grid.waitFor();
+  assert.equal(await tile.count(),3);
+  for(const width of [320,390,430,390]){
+   await page.setViewportSize({width,height:844});
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+   const rect=await grid.boundingBox();
+   assert.deepEqual(await page.evaluate(()=>[document.documentElement.scrollWidth,document.body.scrollWidth]),[width,width]);
+   assert.ok(Math.abs(rect.x)<1&&Math.abs(rect.width-width)<1,'Edge-to-edge grid '+JSON.stringify({classic,width,rect}));
+  }
+  await tab('Text').click();
+  await list.getByText(text.caption,{exact:true}).waitFor();
+  assert.equal(await tile.count(),0);
+  await tab('Saved').click();
+  await list.getByText(text.caption,{exact:true}).waitFor();
+  assert.equal(await tile.count(),1);
+  assert.equal(await grid.getByText(text.caption,{exact:true}).count(),0);
+  assert.equal(await page.evaluate(()=>window.visualViewport.scale),1);
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.body).touchAction),'pan-x pan-y');
+ }
  assert.deepEqual(errors,[]);
- console.log('Classic mobile Social layout passed. No uncaught browser errors.');
+ console.log('Classic and React profile media grids, text lists, saved posts and mobile viewports passed.');
 }finally{
  await browser?.close();
  server.kill();

@@ -20,6 +20,45 @@ async function verify(p,label){
  await p.evaluate(()=>document.fonts.ready);
  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth+1),'Horizontal overflow on '+label);
 }
+// Exercise the browser's native gesture handling on a local disposable page.
+async function checkTouch(page){
+ const session=await page.context().newCDPSession(page);
+ const strip=page.locator('.slide-strip');
+ await strip.evaluate(el=>el.scrollIntoView({block:'center',behavior:'instant'}));
+ const box=await strip.boundingBox(),y=Math.round(box.y+box.height/2);
+ const touch=(type,...xs)=>session.send('Input.dispatchTouchEvent',{type,touchPoints:xs.map((x,id)=>({x,y,id}))});
+ await touch('touchStart',155,235);
+ for(let i=1;i<=7;i++)await touch('touchMove',155-i*15,235+i*15);
+ await touch('touchEnd');
+ assert.equal(await page.evaluate(()=>window.visualViewport.scale),1);
+ await touch('touchStart',310);
+ for(let i=1;i<=10;i++)await touch('touchMove',310-i*24);
+ await touch('touchEnd');
+ await page.waitForFunction(()=>{const el=document.querySelector('.slide-strip');return Math.abs(el.scrollLeft-el.clientWidth)<1;});
+ await page.getByText('2 / 2',{exact:true}).waitFor();
+ assert.equal(await page.locator('.photo-slider>button:visible').count(),0);
+ await button(page,'Go to photo 1').tap();
+ await page.waitForFunction(()=>document.querySelector('.slide-strip').scrollLeft===0);
+ await page.getByText('1 / 2',{exact:true}).waitFor();
+ await page.touchscreen.tap(180,y);await page.touchscreen.tap(180,y);
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(()=>resolve()))));
+ assert.equal(await page.evaluate(()=>window.visualViewport.scale),1);
+ await session.detach();
+}
+async function checkProfileWidth(page,width){
+ await page.setViewportSize({width,height:844});
+ const grid=page.locator('.profile-post-grid');
+ const box=await grid.boundingBox();
+ assert.ok(Math.abs(box.x)<1&&Math.abs(box.width-width)<1,'Profile grid fills '+width+'px');
+ const columns=await grid.locator('.profile-post-tile').evaluateAll(nodes=>nodes.slice(0,3).map(el=>{
+  const {x,width,height}=el.getBoundingClientRect();
+  return {x,width,height};
+ }));
+ assert.equal(columns.length,3);
+ assert.ok(columns.every(c=>Math.abs(c.width-c.height)<1&&Math.abs(c.width-columns[0].width)<1));
+ assert.ok(Math.abs(columns[0].x)<1&&Math.abs(columns[2].x+columns[2].width-width)<1);
+ assert.ok((await page.locator('.profile-head').boundingBox()).x>0);
+}
 async function signInSeeded(page,email,currentPassword){
  const password='Fresh9-'+randomUUID();
  const post=async(path,data)=>{
@@ -125,8 +164,17 @@ try{
  await a.getByRole('region',{name:'Photo carousel'}).waitFor();
  await a.getByText(caption,{exact:true}).waitFor();
  await size(390);
- await click('Next photo');
- await a.getByText('2 / 2',{exact:true}).waitFor();
+ await a.getByText('1 / 2',{exact:true}).waitFor();
+ assert.equal(await a.locator('.slide-next').isVisible(),false);
+ await checkTouch(a);
+ const desktop=await browser.newPage({viewport:{width:1220,height:844},reducedMotion:'reduce'});
+ await desktop.route('**/*',r=>new URL(r.request().url()).origin===base?r.continue():r.fulfill({body:''}));
+ await desktop.goto(base+'/react/#/community');
+ await button(desktop,'Next photo').click({timeout:6000});
+ await desktop.getByText('2 / 2',{exact:true}).waitFor({timeout:6000});
+ await button(desktop,'Previous photo').click();
+ await desktop.getByText('1 / 2',{exact:true}).waitFor();
+ await desktop.close();
  await verify(a,'carousel');
  await click('Edit carousel');
  await a.getByLabel('Alt text for photo 1').fill('Show day');
@@ -188,11 +236,14 @@ try{
  await publish();
  await a.locator('.post-media.instagram iframe').waitFor();
  await nav(a,'My Page');
- assert.equal(await a.locator('.post-format-badge').count(),2);
+ await a.locator('.profile-post-grid').waitFor();
+ assert.equal(await a.locator('.post-format-badge').count(),3);
+ for(const width of [320,375,390,430,750,320])await checkProfileWidth(a,width);
  await verify(a,'media-grid');
  await a.getByRole('button',{name:/View Our encore in scrolling profile feed/}).click();
  await a.locator('.profile-feed-overlay .fan-reel video').waitFor();
  await a.locator('.profile-feed-overlay .photo-slider').waitFor();
+ assert.equal(await a.locator('.profile-feed-overlay .slide-next').isVisible(),false);
  await click('Close profile feed');
  await nav(a,'Social');await newPost();
  await click('Close post editor');

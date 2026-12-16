@@ -37,6 +37,14 @@ assert.deepEqual(ids(browse({tab:'fansites',query:'#arielle'}).posts),[1]);
 assert.equal(browse({tab:'following',query:'@edits'}).total,0);
 assert.deepEqual(browse(initialFeed),first,'A full reset restores the recent feed');
 
+const mixed={posts:[{id:1,authorId:'fan',embedKind:'text',caption:'Hi'},{id:2,authorId:'fan',embedKind:'carousel',media:{kind:'carousel'}},
+ {id:3,authorId:'fan',platform:'Text',repostOf:1},{id:4,authorId:'fan',url:'https://instagram.com/p/test/'},
+ {id:5,authorId:'creator',embedKind:'text'}],savedPostIds:[1,4]};
+for(const viewer of ['fan','creator']){
+ assert.deepEqual(ids(profilePosts(mixed,fan,viewer,'posts')),[4,2]);
+ assert.deepEqual(ids(profilePosts(mixed,fan,viewer,'text')),[3,1]);
+}
+assert.deepEqual(ids(profilePosts(mixed,fan,'fan','saved')),[4,1]);
 const canSeeSaved=(profile,viewer)=>profileTabs(profile,viewer).some(([tab])=>tab==='saved');
 assert.equal(canSeeSaved(fan,fan.id),true);
 assert.equal(canSeeSaved(idol,idol.id),true);

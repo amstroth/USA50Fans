@@ -108,7 +108,9 @@
 .social-short-icon{font-size:35px;color:#ae79d2}
 
 .social-caption{white-space:pre-wrap;overflow-wrap:anywhere}
-.usa50-profile-tile .usa50-text-tile{display:block;height:100%;padding:12px 10px 24px;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;font-size:14px;line-height:1.4;text-align:left;color:#533767;background:#faf2ff}
+.usa50-profile-text{display:grid;background:#fffcfe}
+.usa50-profile-text button{display:block;min-width:0;width:100%;padding:16px 12px;text-align:start;white-space:pre-wrap;overflow-wrap:anywhere;font-size:16px;line-height:1.5;color:#463250;border:0;border-block-end:1px solid #e3d5e9;background:transparent}
+
 .fan-upload-gallery{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-inline:contain;max-width:100%;background:#f4edf8}
 .fan-upload-gallery figure{position:relative;margin:0;flex:0 0 100%;scroll-snap-align:center;aspect-ratio:1}
 .fan-upload-gallery.portrait figure{aspect-ratio:4/5}

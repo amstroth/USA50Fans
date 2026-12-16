@@ -7,12 +7,6 @@ let idolTab='hashtag';
 function verified(){
  return window.USA50VerifiedBadge?.({verifiedIdol:true})||'★';
 }
-function previewPost(p){
- const image=p.media?.poster?'<img loading="lazy" src="'+e(p.media.poster)+'" alt="Post cover">':p.embedKind==='text'?'<span class="usa50-text-tile">'+e(p.caption)+'</span>':p.thumbnailUrl&&/^https:\/\//.test(p.thumbnailUrl)?'<img loading="lazy" alt="Shared social post" src="'+e(p.thumbnailUrl)+'">':
- p.platform==='TikTok'&&/^\d{12,25}$/.test(p.embedId||'')?'<iframe title="TikTok shared post" loading="lazy" tabindex="-1" src="https://www.tiktok.com/player/v1/'+e(p.embedId)+'?controls=0&autoplay=0"></iframe>':
- '<span class="usa50-no-image">'+(p.platform==='TikTok'?'♪':'◎')+'</span>';
- return '<button class="usa50-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'" aria-label="Open post">'+image+'</button>';
-}
 function enhanceProfile(html,person,own){
  if(!person)return html;
  const root=document.createElement('div');root.innerHTML=html;
@@ -35,13 +29,13 @@ function enhanceProfile(html,person,own){
   const stats=root.querySelector('.usa50-profile-stats');
   if(stats){stats.classList.add('usa50-oshi-stats-only');stats.innerHTML='<div><b>'+Number(person.oshiCount||0)+'</b><small>Oshi fans ♡</small></div>';}
   const oldTabs=root.querySelector('.usa50-profile-tabs');
-  const oldGrid=root.querySelector('.usa50-profile-grid,.usa50-profile-empty');
+  const oldGrid=root.querySelector('.usa50-profile-collection');
   const all=store?.social?.posts||[];
   const hashtag='#'+String(person.handle||person.displayName).toLowerCase();
   const posts=all.filter(p=>idolTab==='hearted'?(p.heartedBy||[]).some(h=>h.id===person.id):idolTab==='hashtag'?([p.caption,...(p.media?.images||[]).map(image=>image.text)].join('\n').toLowerCase().match(/#[a-z0-9_]+/g)||[]).includes(hashtag):p.authorId===person.id).slice().reverse();
-  const tabs='<div class="usa50-profile-tabs usa50-idol-post-tabs">'+[['hashtag','#','Hashtag'],['hearted','♥','Hearted'],['posts','▦','Posts']].map(([key,ico,label])=>'<button type="button" class="'+(idolTab===key?'selected':'')+'" data-action="usa50-idol-tab" data-value="'+key+'"><span>'+ico+'</span><small>'+label+'</small></button>').join('')+'</div>';
+  const tabs='<div class="usa50-profile-tabs usa50-idol-post-tabs">'+[['hashtag','#','Hashtag'],['hearted','♥','Hearted'],['posts','▦','Posts'],['text','Aa','Text']].map(([key,ico,label])=>'<button type="button" class="'+(idolTab===key?'selected':'')+'" data-action="usa50-idol-tab" data-value="'+key+'"><span>'+ico+'</span><small>'+label+'</small></button>').join('')+'</div>';
   if(oldTabs)oldTabs.outerHTML=tabs;
-  const grid=posts.length?'<div class="usa50-profile-grid">'+posts.map(previewPost).join('')+'</div>':'<div class="usa50-profile-empty">No '+(idolTab==='hashtag'?hashtag+' posts':idolTab==='hearted'?'hearted posts':'posts')+' yet.</div>';
+  const grid=window.USA50ProfileCollection(posts,idolTab);
   if(oldGrid)oldGrid.outerHTML=grid;else root.querySelector('.usa50-idol-post-tabs')?.insertAdjacentHTML('afterend',grid);
  }
  if(person.oshiIds?.length){

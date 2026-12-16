@@ -143,7 +143,7 @@ Tap the purple **+** in the bottom navigation or open **Social → New Post** or
 - **Carousel** supports 1–12 photos. Arrange them, add alt text and select a shared crop. The first photo represents the post on the profile grid.
 - **External link** accepts Instagram or TikTok posts. A custom grid cover leaves the original embed in the feed.
 - **Reel** accepts one playable MP4, MOV or WebM up to 40 MB and five minutes long. The preview uses the source aspect ratio. Drag the timeline handles to trim, slide the grip to move the selection, or use the step buttons for 0.1-second adjustments. Playback loops the selection, up to 60 seconds. Choose a cover frame and whether to keep audio.
-- **Text** accepts 1–650 characters.
+- **Text** accepts 1–650 characters. Profiles show written updates under Text and reserve the three-column grid for media. Saved, Hashtag and Hearted sections display written posts in a separate list.
 - **Grid** lets approved fansites arrange 2–12 photos into a single spread. Choose Mosaic, Mirror or Rows. Reframe individual photos and tap a published tile to see the original proportions.
 - **Blog** lets idols and approved fansites combine 1–12 photos with writing beneath them. Each section allows up to 1,500 characters, with 12,000 total. At least one section needs text. Anyone can read the stories under **Social → Blogs**.
 

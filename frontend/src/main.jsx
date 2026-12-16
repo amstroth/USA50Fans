@@ -20,6 +20,8 @@ import './app.css';
 import './experience.css';
 import './community.css';
 import './post-studio.css';
+import '../../www/mobile-viewport.css';
+import '../../www/mobile-viewport.js';
 function Mailbox(){
  const {data,markMail,setMailOpen,navigate,message,setSelectedStreamId,setSelectedProfile}=useApp();
  const items=data?.mailbox?.items||[];

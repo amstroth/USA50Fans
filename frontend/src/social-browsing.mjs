@@ -39,8 +39,12 @@ export function browseFeed(social,{tab,query,limit}){
  return {posts:matching.slice(0,limit),total:matching.length};
 }
 
+export function isTextPost(post){
+ return post.embedKind==='text'||post.platform==='Text';
+}
+
 export function profileTabs(profile,viewerId){
- const tabs=[['posts','Posts']];
+ const tabs=[['posts','Posts'],['text','Text']];
  if(profile.verifiedIdol)tabs.push(['hashtag','Hashtag'],['hearted','Hearted']);
  if(profile.id===viewerId)tabs.push(['saved','Saved']);
  return tabs;
@@ -53,6 +57,6 @@ export function profilePosts(social,profile,viewerId,tab){
   if(tab==='saved')return saved?.has(post.id);
   if(tab==='hearted')return post.heartedBy?.some(person=>person.id===profile.id);
   if(tab==='hashtag')return tagged(post,'#'+profile.handle.toLowerCase());
-  return post.authorId===profile.id;
+  return post.authorId===profile.id&&isTextPost(post)===(tab==='text');
  }).reverse();
 }
