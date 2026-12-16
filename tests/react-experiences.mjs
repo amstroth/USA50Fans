@@ -17,6 +17,10 @@ assert.doesNotMatch(photoCode,/file\.size>15_000_000/,'Do not reject large mobil
 assert.match(photoCode,/canvas\.toDataURL\('image\/jpeg'/,'Profile upload must emit backend-compatible JPEG');
 assert.match(photoCode,/Math\.max\(120,Math\.round\(current\.width\*\.82\)\)/,'Cropped avatar output should shrink to fit strict backend limits');
 assert.match(profileCode,/accept=\{PROFILE_IMAGE_ACCEPT\}/,'All profile avatars must accept mobile photo formats');
+// Smoke tests cover the server-side password rotation and session expiry.
+assert.match(profileCode,/own&&data.me.mustChangePassword&&<TemporaryPasswordForm/,'My Page must expose temporary-password recovery to the owner');
+assert.match(profileCode,/\/api\/account\/change-password/,'Use the same account endpoint as the classic app');
+assert.match(profileCode,/localStorage\.removeItem\('usa50_dev_token'\)/,'Remove the invalidated session before refreshing');
 assert.match(profileCode,/preparing&&/,'Users should get progress feedback during conversion');
 assert.match(idolCode,/accept=\{PROFILE_IMAGE_ACCEPT\}/,'Idol gallery and circle photo editors must accept iPhone photos');
 assert.match(main,/route==='drops'\?<DropsPage\/>/,'Card Drops must use React rather than legacy iframe');

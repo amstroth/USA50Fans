@@ -22,3 +22,12 @@
 - [ ] Railway volume persistence survives redeployment with `DATA_DIR=/data` and stable `SESSION_SECRET`.
 
 The automated API smoke suite can be run with `npm test`.
+
+## Automated browser checks
+
+Run `npm install` and `npx playwright install chromium` once, then `npm run test:ui`.
+To use an existing Chromium installation, set `CHROME_BIN` to its executable path.
+The suite builds React, starts a local server with a temporary data directory and
+blocks external requests. It covers both mobile headers, fan messaging, diaries,
+official posts, the Social feed and pack selection. Check real social embeds and
+iOS safe areas on a device separately.

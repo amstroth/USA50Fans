@@ -92,8 +92,10 @@ try{
    account:'usa50',thumbnailUrl:'https://p16-sign-va.tiktokcdn.com/cached-cover.jpg',title:'Webhook clip'});
  assert.equal(webhookRes.status,200);
  assert.equal(webhookRes.body.imported,true);
- // Enrichment runs asynchronously; verify the event was created.
- assert.ok(service.info(fan).officialPosts.some(p=>p.title==='Webhook clip'));
+ // Let the mocked provider finish writing before the temp folder is removed.
+ await new Promise(resolve=>setImmediate(resolve));
+ const imported=service.info(fan).officialPosts.find(p=>p.title==='Webhook clip');
+ assert.equal(imported?.thumbnailUrl,'/api/official/thumbnail/'+imported.id);
  assert.ok(saves>0);
  console.log('Official channels tests passed: YouTube/TikTok covers, approved IG upload, safe admin imports, no duplicates and protected webhook.');
 }finally{

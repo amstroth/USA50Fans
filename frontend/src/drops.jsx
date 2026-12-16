@@ -135,9 +135,11 @@ function FullscreenPull({results,onClose,onRepeat,repeating=false,canRepeat=true
  </div>,document.body);
 }
 export function DropsPage(){
- const {data,navigate,run,message}=useApp(),albums=(data?.albums||[]).filter(x=>x.available);
- const [selectedId,setSelectedId]=useState(null),[busy,setBusy]=useState(false),[result,setResult]=useState(null),[pullRound,setPullRound]=useState(0);
- const chosen=albums.find(a=>a.id===selectedId)||albums[0]||null;
+ const {data,navigate,run,message,routeDetail}=useApp(),albums=(data?.albums||[]).filter(x=>x.available);
+ const [busy,setBusy]=useState(false),[result,setResult]=useState(null),[pullRound,setPullRound]=useState(0);
+ const chosen=routeDetail?albums.find(a=>a.id===routeDetail):albums[0];
+ // Never silently substitute another pack when a saved album link expires.
+ if(routeDetail&&!chosen)return <main className="view drops-page"><Empty title="This collection is unavailable" action={<button className="action secondary" onClick={()=>navigate('drops')}>View available packs</button>}/></main>;
  const catalogue=chosen?(data?.packCards?.[chosen.id]||[]):[];
  const isAuthenticated=Boolean(data?.me&&!data.me.mustChangePassword);
  const single=Number(data?.economy?.singlePullStars||data?.packCost||300);
@@ -166,7 +168,7 @@ export function DropsPage(){
  return <main className="view drops-page">
   <Heading eyebrow="USA50 PHOTOCARD UNIVERSE" title="Card Drops ✦" subtitle="Choose a collection, unwrap a pack and discover your reward. All draws are demo-only." action={<button className="action secondary" onClick={()=>navigate('collection')}>My Collection <Icon name="chevron" size={16}/></button>}/>
   {albums.length?<><div className="drops-section-label"><h2>Choose a collection</h2><span>{albums.length} available</span></div>
-   <div className="drops-pack-slider" role="group" aria-label="Available photocard packs">{albums.map(pack=><button key={pack.id} type="button" className={'drops-pack-item '+(pack.id===chosen?.id?'selected':'')} onClick={()=>setSelectedId(pack.id)} aria-pressed={pack.id===chosen?.id}>
+   <div className="drops-pack-slider" role="group" aria-label="Available photocard packs">{albums.map(pack=><button key={pack.id} type="button" className={'drops-pack-item '+(pack.id===chosen?.id?'selected':'')} onClick={()=>navigate('drops',pack.id)} aria-pressed={pack.id===chosen?.id}>
     <div className="drops-pack-poster"><span className="drops-pack-glyph">✦</span><small>{pack.team||'USA50'}</small><strong>{pack.title}</strong><span>{pack.member||'USA50'}</span></div>
     <div className="drops-pack-description"><strong>{pack.title}</strong><small>{pack.count||catalogue.length} cards · {pack.member}</small></div>
    </button>)}</div>

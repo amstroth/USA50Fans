@@ -45,7 +45,7 @@ function FanMessages(){
   .sort((a,b)=>Number(b.pinned)-Number(a.pinned)||stamp(b.items.at(-1)?.at)-stamp(a.items.at(-1)?.at)||a.name.localeCompare(b.name));
  const shown=conversations.filter(m=>(m.name+' '+m.team).toLowerCase().includes(query.toLowerCase().trim()));
  const chosen=conversations.find(m=>m.id===selected),latest=(mail.posts||[]).filter(p=>p.idolId===selected).sort((a,b)=>stamp(b.createdAt)-stamp(a.createdAt))[0];
- const isFan=me?.role==='fan',subscribed=Boolean(me?.state?.subscriberPreview);
+ const isFan=Boolean(me)&&(me.role||mail.role||'fan')==='fan',subscribed=Boolean(me?.state?.subscriberPreview);
  const canReply=Boolean(isFan&&subscribed&&!me?.mustChangePassword&&!mail.banned&&latest);
  async function toggleSubscription(){
   if(!me)return navigate('profile');
@@ -55,7 +55,7 @@ function FanMessages(){
  }
  async function open(id){
   setSelected(id);setDraft('');
-  if(me?.role==='fan'&&!me?.mustChangePassword&&Number(unread[id])>0)await send('/api/messages/mark-read',{idolId:id});
+  if(isFan&&!me.mustChangePassword&&Number(unread[id])>0)await send('/api/messages/mark-read',{idolId:id});
  }
  async function togglePin(id){if(!me)return navigate('profile');await send('/api/messages/pin',{idolId:id});}
  async function submit(e){e.preventDefault();if(!canReply||!draft.trim())return;const ok=await send('/api/messages/fan-reply',{postId:latest.id,text:draft.trim()},'Private reply sent ♡');if(ok)setDraft('');}
@@ -71,7 +71,7 @@ function FanMessages(){
        <span className="react-msg-list-text"><strong>{m.name}</strong><small>{m.team} · {m.items.at(-1)?.body||'No messages yet'}</small></span>
        {unread[m.id]>0&&<span className="react-msg-unread">{unread[m.id]}</span>}
       </button>
-      {me&&<button className={'react-msg-pin'+(m.pinned?' active':'')} title={m.pinned?'Unpin':'Pin'} aria-label={m.pinned?'Unpin '+m.name:'Pin '+m.name} onClick={()=>togglePin(m.id)}>{m.pinned?'★':'☆'}</button>}
+      {isFan&&!me.mustChangePassword&&<button disabled={busy} className={'react-msg-pin'+(m.pinned?' active':'')} title={m.pinned?'Unpin':'Pin'} aria-label={m.pinned?'Unpin '+m.name:'Pin '+m.name} onClick={()=>togglePin(m.id)}>{m.pinned?'★':'☆'}</button>}
      </div>
     </React.Fragment>)}
     {!shown.length&&<p className="muted">No matching idols.</p>}

@@ -1,13 +1,25 @@
 import React,{useState} from 'react';
 import {useApp} from './state';
-import {Avatar,Badge,CardPreview,Empty,Heading,Icon,SectionTitle,StarBundleArt} from './ui';
+import {Avatar,Badge,CardFaceText,CardPreview,Empty,Heading,Icon,SectionTitle,StarBundleArt} from './ui';
 import {dateLabel,number} from './api';
 import {CollectorViewer} from './collector';
+
+function FeaturedCards({cards=[]}){
+ const featured=cards.filter(card=>card.rarity==='R'&&card.artUrl).slice(0,4);
+ if(featured.length<4)return <div className="hero-photo"><img src="/assets/portraits/arielle_real.webp" alt="Arielle"/></div>;
+ return <div className="hero-card-fan" role="img" aria-label="NYC50 Pre-Debut collection · Four R photocards">
+  {featured.map(card=><div className="hero-photocard" key={card.id}>
+   <img src={card.artUrl} alt=""/>
+   {card.borderUrl&&<img className="card-overlay" src={card.borderUrl} alt=""/>}
+   <CardFaceText overlayText={card.overlayText}/>
+  </div>)}
+ </div>;
+}
 
 export function HomePage(){
  const {data,navigate,setSelectedIdolId}=useApp(),people=data?.members||[],announcement=data?.announcements?.[0];
  return <main className="view">
-  <section className="react-hero"><div className="react-hero-content"><span className="eyebrow">WELCOME TO YOUR FAN UNIVERSE</span><h1>Closer to your <em>stars.</em></h1><p>Collect. Connect. Celebrate every chapter of USA50 together.</p><div className="row-actions"><button className="action primary" onClick={()=>navigate('collection')}>Explore Collection <Icon name="chevron" size={16}/></button><button className="action light" onClick={()=>navigate('community')}>Fan community</button></div></div><div className="hero-photo"><img src="/assets/portraits/arielle_real.webp" alt="Arielle featured collectible campaign"/></div></section>
+  <section className="react-hero"><div className="react-hero-content"><span className="eyebrow">WELCOME TO YOUR FAN UNIVERSE</span><h1>Closer to your <em>stars.</em></h1><p>Collect. Connect. Celebrate every chapter of USA50 together.</p><div className="row-actions"><button className="action primary" onClick={()=>navigate('collection')}>Explore Collection <Icon name="chevron" size={16}/></button><button className="action light" onClick={()=>navigate('community')}>Fan community</button></div></div><FeaturedCards cards={data?.homeFeaturedCards}/></section>
   <section className="react-section"><SectionTitle title="Explore your universe"/><div className="quick-grid">{[['collection','✦','Photocards'],['drops','🎴','Card Drops'],['messages','💌','Messages'],['events','🎫','Events & Fancalls'],['live','📹','Livestreams'],['shop','🛍️','STAR Shop']].map(([page,symbol,name])=><button className="quick-tile" key={page} onClick={()=>navigate(page)}><span>{symbol}</span><strong>{name}</strong><Icon name="chevron" size={15}/></button>)}</div></section>
   <section className="react-section"><SectionTitle title="Meet the idols" action={<button className="text-link" onClick={()=>navigate('idols')}>View all member profiles →</button>}/><div className="member-row">{people.map(member=>{const profile=Object.values(data?.social?.profiles||{}).find(p=>p?.verifiedIdol&&p.displayName?.toLowerCase()===member.name?.toLowerCase());return <button className="member-card" key={member.id} onClick={()=>{setSelectedIdolId(member.id);navigate('idols');}}><Avatar member={member} profile={profile} size="lg"/><strong>{member.name}</strong><small>{member.team}</small></button>;})}</div></section>
   {announcement&&<section className="info-banner"><Icon name="mail" size={22}/><div><span className="eyebrow">LATEST ANNOUNCEMENT</span><h3>{announcement.title}</h3><p>{announcement.body}</p><small>{dateLabel(announcement.createdAt)}</small></div></section>}
@@ -34,7 +46,7 @@ export function CollectionPage(){
  const ticketCount=Object.values(tickets).reduce((sum,n)=>sum+Number(n||0),0);
  return <main className="view"><Heading title="Your Collection" subtitle="Photocard albums, idol tickets, and collection rewards." action={<button className="action primary" onClick={()=>navigate('drops')}>✧ Card Drops</button>}/>
   <div className="segmented-tabs"><button className={tab==='albums'?'selected':''} onClick={()=>setTab('albums')}>Albums & Cards</button><button className={tab==='inventory'?'selected':''} onClick={()=>setTab('inventory')}>🎫 Inventory ({ticketCount})</button></div>
-  {tab==='albums'?<><div className="album-strip">{albums.map(a=><button key={a.id} className={'album-card '+(a.available?'':'soon')} onClick={()=>a.available?navigate('drops'):message('This album has not released yet.')}><div className="album-color"><span className="eyebrow">{a.team} · {a.member}</span><h3>{a.title}</h3><span className="album-sparkle">✧</span></div><div className="album-bottom"><strong>{a.member} Album</strong><small>{a.available?unique.filter(c=>c.albumId===a.id&&owned[c.id]).length+' / '+(a.count||12)+' collected':'Coming soon'}</small></div></button>)}</div>
+  {tab==='albums'?<><div className="album-strip">{albums.map(a=><button key={a.id} className={'album-card '+(a.available?'':'soon')} onClick={()=>a.available?navigate('drops',a.id):message('This album has not released yet.')}><div className="album-color"><span className="eyebrow">{a.team} · {a.member}</span><h3>{a.title}</h3><span className="album-sparkle">✧</span></div><div className="album-bottom"><strong>{a.member} Album</strong><small>{a.available?unique.filter(c=>c.albumId===a.id&&owned[c.id]).length+' / '+(a.count||12)+' collected':'Coming soon'}</small></div></button>)}</div>
    <SectionTitle title="Photocards" action={<small>{unique.filter(c=>Number(owned[c.id])>1).length} duplicates</small>}/>
    <div className="rarity-filter">{['All','R','SR','SSR','MR','UR'].map(r=><button key={r} className={rarity===r?'on':''} onClick={()=>setRarity(r)}>{r}</button>)}</div>
    <div className="collection-set-filters" role="group" aria-label="Filter photocards by collection set">{setFilters.map(([key,label])=><button type="button" key={key} className={cardSet===key?'on':''} onClick={()=>setCardSet(key)} aria-pressed={cardSet===key}>{label}</button>)}</div>

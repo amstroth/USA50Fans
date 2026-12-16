@@ -108,7 +108,7 @@ async function api(req,res,url){
    const result=socialHub.commentsFor(postId,userFrom(req));
    return result?json(res,200,result):fail(res,404,'Post not found.');
  }
- if(method==='GET'&&url.pathname==='/api/social/resolve'){const id=url.searchParams.get('postId')||'';if(id.length>128)return fail(res,400,'Invalid post ID.');const result=await socialHub.resolveEmbed(id);return result?json(res,200,result):fail(res,404,'Post not found.');}
+ if(method==='GET'&&url.pathname==='/api/social/resolve'){const id=url.searchParams.get('postId')||'';if(id.length>128)return fail(res,400,'Invalid post ID.');const result=await socialHub.resolveEmbed(id,{playerOnly:url.searchParams.get('player')==='1'});return result?json(res,200,result):fail(res,404,'Post not found.');}
  if(method==='GET'&&url.pathname==='/api/fancalls/session-state'){
    const user=userFrom(req);if(!user)return fail(res,401,'Sign in to view your fancall room.');
    const session=fancalls.info(user).sessions.find(s=>s.id===url.searchParams.get('sessionId'));

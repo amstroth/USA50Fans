@@ -1,5 +1,6 @@
 import React,{createContext,useCallback,useContext,useEffect,useMemo,useRef,useState} from 'react';
 import {api} from './api';
+import {readRoute} from './navigation.mjs';
 const Ctx=createContext(null);
 export const NAV=[
  {id:'home',name:'Home',icon:'home'},
@@ -18,12 +19,9 @@ export const NAV=[
  {id:'fansites',name:'Fansites',icon:'camera',legacy:true},
  {id:'admin',name:'Management',icon:'settings',legacy:true}
 ];
-const routeFromHash=()=>{
- const route=decodeURIComponent(window.location.hash.slice(1).replace(/^\/+/,'').split('/')[0]||'home');
- return NAV.some(x=>x.id===route)?route:'home';
-};
+const routeFromHash=()=>readRoute(window.location.hash,NAV);
 export function AppProvider({children}){
- const [data,setData]=useState(null),[route,setRoute]=useState(routeFromHash);
+ const [data,setData]=useState(null),[{route,routeDetail},setLocation]=useState(routeFromHash);
  const [loading,setLoading]=useState(true),[error,setError]=useState('');
  const [toast,setToast]=useState(''),[mailOpen,setMailOpen]=useState(false);
  const [selectedProfile,setSelectedProfile]=useState(null);
@@ -38,10 +36,17 @@ export function AppProvider({children}){
  useEffect(()=>{mounted.current=true;refresh().catch(e=>setError(e.message)).finally(()=>setLoading(false));
   return()=>{mounted.current=false;window.clearTimeout(lastToast.current);};
  },[refresh]);
- useEffect(()=>{const listener=()=>{setRoute(routeFromHash());setMailOpen(false);};
+ useEffect(()=>{const listener=()=>{const next=routeFromHash();setLocation(next);setMailOpen(false);
+  if(next.route!=='profile')setSelectedProfile(null);};
   window.addEventListener('hashchange',listener);return()=>window.removeEventListener('hashchange',listener);
  },[]);
- const navigate=useCallback((id)=>{if(!NAV.some(x=>x.id===id))return;setRoute(id);setMailOpen(false);if(id!=='profile')setSelectedProfile(null);window.location.hash='/'+id;window.scrollTo({top:0,behavior:'instant'});},[]);
+ const navigate=useCallback((id,detail=null)=>{
+  if(!NAV.some(x=>x.id===id))return;
+  setLocation({route:id,routeDetail:detail});setMailOpen(false);
+  if(id!=='profile')setSelectedProfile(null);
+  window.location.hash='/'+id+(detail?'/'+encodeURIComponent(detail):'');
+  window.scrollTo({top:0,behavior:'instant'});
+ },[]);
  const run=useCallback(async(path,body,verb='POST')=>{
   const result=await api(path,{method:verb,body});
   await refresh();
@@ -66,18 +71,24 @@ export function AppProvider({children}){
   api('/api/events-v2/seen',{method:'POST',body:{}}).then(()=>setData(prev=>prev?{...prev,liveEvents:{...prev.liveEvents,newCount:0}}:prev)).catch(()=>{});
  },[route,data?.me?.id,data?.liveEvents?.newCount]);
  useEffect(()=>{
+  // Mail is private. Guests can still receive changes to the public event list.
+  let active=true,pending=false;
   const timer=window.setInterval(async()=>{
-   if(!document.hidden||document.visibilityState==='visible'){
-    try{
-     const [mail,events]=await Promise.all([api('/api/notifications/list'),api('/api/events-v2/info')]);
-     if(mounted.current)setData(prev=>prev?{...prev,mailbox:mail,liveEvents:events}:prev);
-    }catch(_){}
-   }
+   if(document.hidden||pending)return;
+   pending=true;
+   try{
+    const [mail,events]=await Promise.allSettled([
+     data?.me?.id?api('/api/notifications/list'):null,
+     api('/api/events-v2/info')
+    ]);
+    if(active)setData(prev=>prev?{...prev,
+     mailbox:mail.value||prev.mailbox,liveEvents:events.value||prev.liveEvents}:prev);
+   }finally{pending=false;}
   },30000);
-  return()=>window.clearInterval(timer);
- },[]);
- const value=useMemo(()=>({data,route,navigate,refresh,run,message,signIn,signOut,markMail,mailOpen,setMailOpen,
-  selectedProfile,setSelectedProfile,selectedIdolId,setSelectedIdolId,selectedStreamId,setSelectedStreamId,loading,error,setError}),[data,route,navigate,refresh,run,message,signIn,signOut,markMail,mailOpen,selectedProfile,selectedIdolId,selectedStreamId,loading,error]);
+  return()=>{active=false;window.clearInterval(timer);};
+ },[data?.me?.id]);
+ const value=useMemo(()=>({data,route,routeDetail,navigate,refresh,run,message,signIn,signOut,markMail,mailOpen,setMailOpen,
+  selectedProfile,setSelectedProfile,selectedIdolId,setSelectedIdolId,selectedStreamId,setSelectedStreamId,loading,error,setError}),[data,route,routeDetail,navigate,refresh,run,message,signIn,signOut,markMail,mailOpen,selectedProfile,selectedIdolId,selectedStreamId,loading,error]);
  return <Ctx.Provider value={value}>{children}{toast&&<div className="react-toast" role="status">{toast}</div>}</Ctx.Provider>;
 }
 export function useApp(){const context=useContext(Ctx);if(!context)throw Error('USA50 AppProvider missing');return context;}

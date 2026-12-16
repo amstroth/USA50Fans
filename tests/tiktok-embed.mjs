@@ -27,3 +27,24 @@ try{
  assert.ok(requested.includes('oembed'));
 }finally{globalThis.fetch=previousFetch}
 console.log('TikTok short link resolves to official playable player ID');
+
+// A short share and a repost can enter the viewport together. Both should
+// reuse the original resolution without waiting on a thumbnail download.
+const short={id:'short',authorId:user.id,url:'https://vt.tiktok.com/ZShort2/',platform:'TikTok',embedKind:'link'};
+const repost={...short,id:'repost',repostOf:short.id};
+db.social.posts.push(short,repost);
+const calls=[];
+globalThis.fetch=async url=>{
+ calls.push(String(url));
+ return {ok:true,json:async()=>({embed_product_id:'7512345678901234568',
+  author_url:'https://www.tiktok.com/@usa50fan',thumbnail_url:'https://p16.tiktokcdn.com/a.jpg'})};
+};
+try{
+ const results=await Promise.all(['short','repost'].map(id=>social.resolveEmbed(id,{playerOnly:true})));
+ assert.equal(calls.length,1);
+ assert.equal(new URL(calls[0]).pathname,'/oembed');
+ for(const media of results){
+  assert.equal(media.embedId,'7512345678901234568');
+  assert.equal(media.thumbnailUrl,'https://p16.tiktokcdn.com/a.jpg');
+ }
+}finally{globalThis.fetch=previousFetch;}

@@ -33,7 +33,7 @@ async function compress(file){
   throw Error('The photo is still too large. Choose a smaller image.');
  }finally{URL.revokeObjectURL(url);}
 }
-function DiaryAuthorPhoto({entry,size='sm'}){
+export function DiaryAuthorPhoto({entry,size='sm'}){
  const {data}=useApp();
  const author=data?.social?.profiles?.[entry?.authorId]||null;
  const members=data?.members||[];
@@ -151,21 +151,31 @@ function Editor({done}){
  </form>;
 }
 export function DiaryPage(){
- const {data,run,message}=useApp(),entries=data?.officialDiary?.diaries||[],canPost=data?.officialDiary?.canPost;
- const [creating,setCreating]=useState(false),[selectedId,setSelectedId]=useState(null);
- const me=data?.me,chosen=entries.find(x=>x.id===selectedId)||entries[0];
+ const {data,run,message,navigate,routeDetail}=useApp(),entries=data?.officialDiary?.diaries||[],canPost=data?.officialDiary?.canPost;
+ const creating=canPost&&routeDetail==='new';
+ const select=id=>navigate('diary',id);
+ const openEditor=()=>select('new');
+ const me=data?.me,chosen=routeDetail?entries.find(x=>x.id===routeDetail):entries[0];
+ const authorEntries=chosen?entries.filter(e=>e.authorId===chosen.authorId):[];
+ const position=authorEntries.indexOf(chosen);
  async function remove(entry){
   if(!window.confirm('Delete this diary entry permanently?'))return;
-  try{await run('/api/diary/delete',{id:entry.id});setSelectedId(null);message('Diary removed.');}
+  try{await run('/api/diary/delete',{id:entry.id});select(null);message('Diary removed.');}
   catch(err){message(err.message);}
  }
  return <main className="view react-diary-page">
-  <Heading eyebrow="USA50 IDOL DIARIES" title="Dear diary… ♡" subtitle="Little moments and memories shared by USA50 idols." action={canPost?<button className="action primary" onClick={()=>setCreating(s=>!s)}>{creating?'Close editor':'✦ Write an entry'}</button>:null}/>
-  {creating&&canPost?<Editor done={entry=>{setCreating(false);if(entry)setSelectedId(entry.id);}}/>:
-   <div className="react-diary-reading"><aside className="react-diary-archive"><h2>Diary archive</h2><p>{entries.length} entries</p><div>{entries.map(e=><button className={chosen?.id===e.id?'selected':''} key={e.id} onClick={()=>setSelectedId(e.id)}>
+  <Heading eyebrow="USA50 IDOL DIARIES" title="Dear diary… ♡" subtitle="Little moments and memories shared by USA50 idols." action={canPost?<button className="action primary" onClick={creating?()=>select(null):openEditor}>{creating?'Close editor':'✦ Write an entry'}</button>:null}/>
+  {creating&&canPost?<Editor done={entry=>select(entry?.id||null)}/>:
+   <div className="react-diary-reading"><aside className="react-diary-archive"><h2>Diary archive</h2><p>{entries.length} {entries.length===1?'entry':'entries'}</p><div>{entries.map(e=><button className={chosen?.id===e.id?'selected':''} key={e.id} aria-current={chosen?.id===e.id?'page':undefined} onClick={()=>select(e.id)}>
     <DiaryAuthorPhoto entry={e}/>
     <span className="react-diary-archive-label"><strong>✧ Entry {String(e.number).padStart(3,'0')}</strong><span>{e.author}</span><small>{dateLabel(e.publishedAt)}</small></span></button>)}</div>
-    {canPost&&<button className="action secondary" onClick={()=>setCreating(true)}>+ New entry</button>}
-   </aside><section className="react-diary-reader">{chosen?<><div className="react-diary-reader-top"><div className="react-diary-reader-author"><DiaryAuthorPhoto entry={chosen}/><strong>{chosen.author}'s diary</strong></div>{(me?.id===chosen.authorId||me?.role==='admin')&&<button className="action soft" onClick={()=>remove(chosen)}>Delete entry</button>}</div><Sheet entry={chosen}/></>:<Empty title="No diary entries yet" detail="Idol diaries will appear here as soon as they're published."/>}</section></div>}
+    {canPost&&<button className="action secondary" onClick={openEditor}>+ New entry</button>}
+   </aside><section className="react-diary-reader">{chosen?<><div className="react-diary-reader-top"><div className="react-diary-reader-author"><DiaryAuthorPhoto entry={chosen}/><strong>{chosen.author}'s diary</strong></div>{(me?.id===chosen.authorId||me?.role==='admin')&&<button className="action soft" onClick={()=>remove(chosen)}>Delete entry</button>}</div><Sheet entry={chosen}/>
+    {authorEntries.length>1&&<nav className="diary-paging" aria-label={chosen.author+' diary entries'}>
+     <button className="text-link" disabled={position===0} onClick={()=>select(authorEntries[position-1].id)}>← Newer</button>
+     <span>{position+1} of {authorEntries.length}</span>
+     <button className="text-link" disabled={position===authorEntries.length-1} onClick={()=>select(authorEntries[position+1].id)}>Older →</button>
+    </nav>}
+   </>:routeDetail?<Empty title="This entry is unavailable" action={<button className="action secondary" onClick={()=>select(null)}>View latest entry</button>}/>:<Empty title="No diary entries yet" detail="Idol diaries will appear here as soon as they're published."/>}</section></div>}
  </main>;
 }

@@ -241,32 +241,36 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
     }
     return null;
   }
-  const embedRequests=new Map();
+  // Reuse an in-flight lookup when the feed and profile open the same clip.
+  const embedRequests=new WeakMap();
+  async function resolveTikTokShort(post){
+    const cached=embedRequests.get(post);
+    if(cached?.url===post.url && Date.now()-cached.time<300000)return cached.job;
+    const job=resolveClip(post,post.url);
+    embedRequests.set(post,{time:Date.now(),url:post.url,job});
+    return job;
+  }
   // TikTok's official player requires a numeric media ID. Short share links
   // have no ID; resolve through TikTok oEmbed or a strictly whitelisted redirect.
-  async function resolveTikTokShort(post){
-    if(!post||post.platform!=='TikTok'||post.embedKind!=='link')return false;
-    const cache=embedRequests.get(post.id);
-    if(cache && Date.now()-cache<300000)return false;
-    embedRequests.set(post.id,Date.now());
-    let id=null,canonicalUrl=null;
+  async function resolveClip(post,originalUrl){
+    let id=null,canonicalUrl=null,thumbnail=null;
     try{
       const endpoint=new URL('https://www.tiktok.com/oembed');
-      endpoint.searchParams.set('url',post.url);
+      endpoint.searchParams.set('url',originalUrl);
       const res=await fetch(endpoint,{headers:{accept:'application/json'},signal:AbortSignal.timeout(3500)});
       if(res.ok){
         const data=await res.json();
         const candidate=String(data.embed_product_id||'');
         if(/^\d{12,25}$/.test(candidate)){
-          id=candidate;
+          id=candidate;thumbnail=trustedImage(data.thumbnail_url);
           const match=String(data.author_url||'').match(/^https:\/\/www\.tiktok\.com\/@[A-Za-z0-9._]+/);
-          canonicalUrl=match?match[0]+'/video/'+id:post.url;
+          canonicalUrl=match?match[0]+'/video/'+id:originalUrl;
         }
       }
     }catch(_e){}
     if(!id){
       // Manual redirect checks never follow or request non-TikTok destinations.
-      let target=post.url;
+      let target=originalUrl;
       for(let step=0;step<4;step++){
         try{
           const url=new URL(target);
@@ -282,17 +286,19 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
         }catch(_e){break;}
       }
     }
-    if(!id)return false;
+    if(!id||post.url!==originalUrl||post.hidden||!state.posts.includes(post))return false;
+    if(thumbnail&&!post.thumbnailFile)post.thumbnailUrl=thumbnail;
     post.embedKind='tiktok';post.embedId=id;
     if(canonicalUrl)post.url=canonicalUrl;
     save();return true;
   }
-  async function resolveEmbed(postId){
+  async function resolveEmbed(postId,{playerOnly=false}={}){
     const p=state.posts.find(x=>x.id===postId&&!x.hidden);
     if(!p)return null;
-    if(p.embedKind==='link'&&p.platform==='TikTok')await resolveTikTokShort(p);
     const media=p.repostOf?state.posts.find(x=>x.id===p.repostOf&&!x.hidden)||p:p;
-    await refreshPreview(media);
+    if(media.embedKind==='link'&&media.platform==='TikTok')await resolveTikTokShort(media);
+    // A player only needs the numeric ID. Avoid blocking playback on image caching.
+    if(!playerOnly&&mediaDir)await refreshPreview(media);
     return {postId:p.id,embedId:media.embedId||null,embedKind:media.embedKind,platform:media.platform,url:media.url,thumbnailUrl:pictureUrl(p)};
   }
   function requireFan(req,res){

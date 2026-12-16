@@ -108,7 +108,7 @@
  const oldCommunity=communityScreen;
  communityScreen=function(){
    const social=getSocial();
-   let page='<div class="social-compact-heading"><h1>Social</h1>'+
+   let page='<div class="social-compact-heading"><h1>Fan posts</h1>'+
      btn('ⓘ','social-tour-show','aria-label="Social information" title="Social information"','btn secondary social-help-button')+'</div>';
    if(openSocialProfile)return page+socialProfileView();
    
@@ -147,8 +147,6 @@
  function runInstagramEmbeds(){
    [120,650,1700].forEach(function(ms){setTimeout(function(){try{if(window.instgrm && window.instgrm.Embeds)window.instgrm.Embeds.process();}catch(_e){}},ms);});
  }
- const socialTourKey='usa50-social-tour-seen-v2';
- let tutorialQueued=false;
  function showSocialTutorial(){
    showModal('Welcome to the Social Hub ✦','<div class="social-tour-popup">'+fanTutorial()+'<button type="button" class="btn social-tour-done" data-action="social-tour-dismiss">Got it ♡</button></div>');
  }
@@ -157,11 +155,6 @@
    previousRender();
    if(view==='community'){
      runInstagramEmbeds();loadTikTokPlayers();
-     if(!tutorialQueued && localStorage.getItem(socialTourKey)!=='1'){
-       tutorialQueued=true;
-       localStorage.setItem(socialTourKey,'1');
-       queueMicrotask(()=>{if(view==='community'&&!document.querySelector('.modal-backdrop'))showSocialTutorial();});
-     }
    }
  };
  const previousAct=act;

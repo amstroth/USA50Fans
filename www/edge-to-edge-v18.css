@@ -104,14 +104,6 @@
    min-width:100%!important;
    gap:0!important;
  }
- .screen .official-social-block .official-page{
-   flex:0 0 50%!important;
-   width:50%!important;
-   min-width:50%!important;
-   max-width:50%!important;
-   margin:0!important;
-   padding:0!important;
- }
  .screen .official-social-block .official-social-grid,
  .screen .official-social-block .official-social-card{
    width:100%!important;
@@ -123,7 +115,7 @@
    border:0!important;
    border-radius:0!important;
  }
- .screen .official-social-block .official-page + .official-page .official-social-card{
+ .screen .official-social-block .official-social-grid .official-social-card:nth-child(even){
    border-left:1px solid rgba(119,83,149,.12)!important;
  }
  .screen .official-social-block .official-post-thumbnail,

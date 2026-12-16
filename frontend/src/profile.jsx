@@ -5,6 +5,7 @@ import {Avatar,Badge,Empty,Heading,Icon,VerifiedStar,rankTone,VipBadge} from './
 import {api,dateLabel,number} from './api';
 import {CropPhoto,preparePhoto,PROFILE_IMAGE_ACCEPT} from './photo-crop';
 import {PostCard} from './social';
+import {profileTabs,profilePosts} from './social-browsing.mjs';
 function AccountAccess(){
  const {signIn,message}=useApp();
  const [mode,setMode]=useState('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[displayName,setDisplayName]=useState(''),[busy,setBusy]=useState(false);
@@ -20,6 +21,40 @@ function AccountAccess(){
    <button className="action primary full" disabled={busy}>{busy?'Please wait…':mode==='login'?'Sign in':'Create fan account'}</button>
   </form><small>Existing USA50 accounts work in the React app. No data migration is needed.</small>
  </div></main>;
+}
+function TemporaryPasswordForm(){
+ const {data,message,refresh}=useApp();
+ const [busy,setBusy]=useState(false),[error,setError]=useState('');
+ async function change(e){
+  e.preventDefault();
+  if(busy)return;
+  const form=e.currentTarget,fields=new FormData(form);
+  const currentPassword=fields.get('currentPassword'),newPassword=fields.get('newPassword');
+  if(newPassword!==fields.get('confirmPassword')){setError('The new passwords do not match.');return;}
+  setBusy(true);setError('');
+  try{
+   await api('/api/account/change-password',{method:'POST',body:{currentPassword,newPassword}});
+  }catch(err){setError(err.message);setBusy(false);return;}
+  // The server invalidates all prior sessions when the password changes.
+  form.reset();
+  localStorage.removeItem('usa50_dev_token');
+  message('Password updated. Sign in again with your new password.');
+  try{await refresh();}catch{window.location.reload();}
+ }
+ return <section className="auth-panel temporary-password" aria-labelledby="temporary-password-heading">
+  <h2 id="temporary-password-heading">Change your temporary password</h2>
+  <p>Choose a new password to unlock your account features. You’ll need to sign in again afterward.</p>
+  <form className="react-form" onSubmit={change}>
+   <input type="hidden" autoComplete="username" value={data.me.email||''}/>
+   <label>Current password<input type="password" name="currentPassword" autoComplete="current-password" required/></label>
+   <label>New password<input type="password" name="newPassword" autoComplete="new-password" minLength={12} maxLength={128} required aria-describedby="new-password-rules"/>
+    <small id="new-password-rules">Use 12–128 characters with uppercase and lowercase letters and a number.</small>
+   </label>
+   <label>Confirm new password<input type="password" name="confirmPassword" autoComplete="new-password" minLength={12} maxLength={128} required/></label>
+   {error&&<strong role="alert">{error}</strong>}
+   <button type="submit" className="action primary full" disabled={busy}>{busy?'Updating…':'Change password'}</button>
+  </form>
+ </section>;
 }
 function EditProfile({profile,close}){
  const {data,run,message}=useApp();
@@ -73,20 +108,20 @@ function EditProfile({profile,close}){
 }
 function PostThumbnail({post}){
  const [thumbnail,setThumbnail]=useState(post.thumbnailUrl||null);
- const [retry,setRetry]=useState(0);
+ const [retry,setRetry]=useState(0),[resolved,setResolved]=useState(null);
  useEffect(()=>{
   let active=true;
   setThumbnail(post.thumbnailUrl||null);
-  setRetry(0);
+  setRetry(0);setResolved(null);
   // The profile grid uses the exact saved thumbnail for the same Social post.
   // Older posts without a saved cover are resolved through their source URL.
   if(!String(post.thumbnailUrl||'').startsWith('/api/social/thumbnail/')){
    api('/api/social/resolve?postId='+encodeURIComponent(post.id))
-    .then(result=>{if(active&&result?.thumbnailUrl)setThumbnail(result.thumbnailUrl);})
+    .then(result=>{if(active){setResolved(result);if(result?.thumbnailUrl)setThumbnail(result.thumbnailUrl);}})
     .catch(()=>{});
   }
   return ()=>{active=false;};
- },[post.id,post.thumbnailUrl]);
+ },[post.id,post.url,post.thumbnailUrl]);
  async function retryThumbnail(){
   if(retry>0){setThumbnail(null);return;}
   setRetry(1);
@@ -97,7 +132,7 @@ function PostThumbnail({post}){
  }
  return <span className="profile-post-image">
   {thumbnail?<img src={thumbnail} alt={post.caption?'Thumbnail for '+post.caption.slice(0,80):'Post thumbnail'} loading="lazy" onError={retryThumbnail}/>:
-   <ProfileEmbedPreview post={post}/>}
+   <ProfileEmbedPreview post={resolved||post}/>}
  </span>;
 }
 function ProfileEmbedPreview({post}){
@@ -120,13 +155,12 @@ function ProfilePostTile({post,onOpen}){
   </button>
  </div>;
 }
-function ProfilePostFeed({profile,posts,selectedPostId,onClose,profiles}){
+function ProfilePostFeed({profile,posts,selectedPostId,onClose,profiles,section}){
  const scroller=useRef(null),nodes=useRef(new Map());
  useEffect(()=>{
-  const old=document.body.style.overflow;document.body.style.overflow='hidden';
-  const onKey=e=>{if(e.key==='Escape')onClose();};
+  const onKey=e=>{if(e.key==='Escape'&&!e.defaultPrevented)onClose();};
   window.addEventListener('keydown',onKey);
-  return ()=>{document.body.style.overflow=old;window.removeEventListener('keydown',onKey);};
+  return ()=>window.removeEventListener('keydown',onKey);
  },[onClose]);
  useEffect(()=>{
   const frame=window.requestAnimationFrame(()=>{
@@ -135,16 +169,16 @@ function ProfilePostFeed({profile,posts,selectedPostId,onClose,profiles}){
   });
   return ()=>window.cancelAnimationFrame(frame);
  },[selectedPostId]);
- return createPortal(<div className="profile-feed-overlay social-page" role="dialog" aria-modal="true" aria-label={'Scrollable posts by @'+profile.handle}>
+ return createPortal(<div className="profile-feed-overlay social-page" role="dialog" aria-modal="true" aria-label={section+' · @'+profile.handle}>
   <header className="profile-feed-header">
    <button className="profile-feed-back" onClick={onClose} type="button" aria-label="Back to profile grid"><Icon name="back" size={21}/></button>
-   <div><strong>@{profile.handle}</strong><small>Posts · {posts.length} total</small></div>
+   <div><strong>@{profile.handle}</strong><small>{section} · {posts.length} total</small></div>
    <button className="profile-feed-close" onClick={onClose} type="button" aria-label="Close profile feed"><Icon name="x" size={21}/></button>
   </header>
   <div className="profile-feed-scroller" ref={scroller}>
    <div className="profile-feed-list social-column">
     {posts.map(post=><div key={post.id} className="profile-feed-entry" ref={node=>{if(node)nodes.current.set(post.id,node);else nodes.current.delete(post.id);}}>
-     <PostCard post={post} author={profiles[post.authorId]||profile}/>
+     <PostCard post={post} author={profiles[post.authorId]} onOpenProfile={onClose}/>
     </div>)}
    </div>
    <div className="profile-feed-end">You’re all caught up ♡</div>
@@ -152,22 +186,28 @@ function ProfilePostFeed({profile,posts,selectedPostId,onClose,profiles}){
  </div>,document.body);
 }
 export function ProfilePage(){
- const {data,selectedProfile,setSelectedProfile,navigate,signOut,run,message}=useApp();
- const [editing,setEditing]=useState(false),[tab,setTab]=useState('posts'),[feedStart,setFeedStart]=useState(null);
+ const {data,selectedProfile,setSelectedProfile}=useApp();
  const me=data?.me;
  if(!me)return <AccountAccess/>;
  const idolMember=selectedProfile?.startsWith('idol:')?data?.members?.find(x=>x.id===selectedProfile.slice(5)):null;
  const virtualIdol=idolMember?{id:selectedProfile,verifiedIdol:true,displayName:idolMember.name,handle:idolMember.name.replace(/[^a-z0-9]/gi,''),idolId:idolMember.id,oshiCount:0,bio:'Official '+idolMember.team+' idol'}:null;
  const profile=selectedProfile?(data?.social?.profiles?.[selectedProfile]||virtualIdol):data?.social?.myProfile;
  if(!profile)return <Empty title="Profile unavailable" action={<button className="action secondary" onClick={()=>setSelectedProfile(null)}>My profile</button>}/>;
- const own=me.id===profile.id,isIdol=profile.verifiedIdol;
- const posts=data?.social?.posts||[];
- const items=posts.filter(p=>tab==='posts'?p.authorId===profile.id:tab==='hearted'?p.heartedBy?.some(x=>x.id===profile.id):tab==='hashtag'?((p.caption||'').match(/#[A-Za-z0-9_]+/g)||[]).some(x=>x.toLowerCase()==='#'+profile.handle?.toLowerCase()):(data?.social?.savedPostIds||[]).includes(p.id)).slice().reverse();
+ // Switching profiles on this route must clear the previous grid, feed and editor.
+ return <ProfileDetails key={profile.id} profile={profile} idolMember={idolMember} virtualIdol={virtualIdol}/>;
+}
+function ProfileDetails({profile,idolMember,virtualIdol}){
+ const {data,setSelectedProfile,navigate,signOut,run,message}=useApp();
+ const [editing,setEditing]=useState(false),[tab,setTab]=useState('posts'),[feedStart,setFeedStart]=useState(null);
+ const own=data.me.id===profile.id,isIdol=profile.verifiedIdol;
+ const tabs=profileTabs(profile,data.me.id);
+ const items=profilePosts(data.social||{},profile,data.me.id,tab);
  async function follow(){if(virtualIdol){message('This idol has not activated their profile yet.');return;}try{await run('/api/social/follow',{userId:profile.id});}catch(err){message(err.message);}}
  function openOshi(id){const idol=Object.values(data?.social?.profiles||{}).find(p=>p?.verifiedIdol&&p.idolId===id);
-  const target=idol?.id||'idol:'+id;setSelectedProfile(target);navigate('profile');setSelectedProfile(target);
+  navigate('profile');setSelectedProfile(idol?.id||'idol:'+id);
  }
  return <main className="view profile-view">
+  {own&&data.me.mustChangePassword&&<TemporaryPasswordForm/>}
   {!own&&<button className="text-link profile-back" onClick={()=>setSelectedProfile(null)}><Icon name="back" size={16}/> My profile</button>}
   <div className="profile-head">
    <div className="profile-name"><h1>@{profile.handle}</h1><VerifiedStar profile={profile}/></div>
@@ -182,9 +222,9 @@ export function ProfilePage(){
    {!isIdol&&<div className="profile-badges">{Number(profile.vipRank)>0&&<button type="button" className="vip-badge-button" onClick={()=>navigate('vip')} title="View VIP benefits and progress"><VipBadge level={profile.vipRank}/></button>}<button type="button" className={'rank-badge-link rank-tone-'+rankTone(profile.rank)} onClick={()=>navigate('rankings')} title="View the top 100 fan rankings"><Badge>♛ {profile.rank?'Rank #'+profile.rank:'Unranked'} <Icon name="chevron" size={12}/></Badge></button><Badge>{number(profile.fanXP)} Fan XP</Badge>{(profile.oshiIds||[]).map(id=><button key={id} className="oshi-profile-link" type="button" onClick={()=>openOshi(id)} title="Open oshi profile"><Badge tone="pink">♡ {data?.members?.find(m=>m.id===id)?.name||id} Oshi <Icon name="chevron" size={12}/></Badge></button>)}</div>}
   </div>
   <div className="row-actions profile-buttons">{own?<><button className="action secondary" onClick={()=>setEditing(true)}>Edit profile / Oshi settings</button><button className="action soft" onClick={signOut}>Sign out</button></>:<button className="action primary" onClick={follow}>{profile.isFollowing?'Following':'Follow +'}</button>}</div>
-  <div className="segmented-tabs">{(isIdol?[['hashtag','Hashtag'],['hearted','Hearted'],['posts','Posts']]:[['posts','Posts'],['saved','Saved']]).map(([key,name])=><button key={key} className={tab===key?'selected':''} onClick={()=>setTab(key)}>{name}</button>)}</div>
-  {items.length?<div className="profile-post-grid">{items.map(post=><ProfilePostTile key={post.id} post={post} onOpen={setFeedStart}/>)}</div>:<Empty title="No posts in this section" detail={isIdol&&tab==='hashtag'?'Posts with #'+profile.handle+' will appear here.':'This section is empty.'}/>}
-  {feedStart&&<ProfilePostFeed profile={profile} posts={items} selectedPostId={feedStart} profiles={data?.social?.profiles||{}} onClose={()=>setFeedStart(null)}/>}
+  {tabs.length>1&&<div className="segmented-tabs profile-tabs" role="group" aria-label="Profile posts">{tabs.map(([key,name])=><button key={key} className={tab===key?'selected':''} aria-pressed={tab===key} onClick={()=>{setFeedStart(null);setTab(key);}}>{name}</button>)}</div>}
+  {items.length?<div className="profile-post-grid">{items.map(post=><ProfilePostTile key={post.id} post={post} onOpen={setFeedStart}/>)}</div>:<Empty title="No posts in this section" detail={tab==='saved'?'Tap Save on a post to find it here.':isIdol&&tab==='hashtag'?'Posts with #'+profile.handle+' will appear here.':'This section is empty.'}/>}
+  {feedStart&&items.length>0&&<ProfilePostFeed profile={profile} section={tabs.find(([key])=>key===tab)?.[1]} posts={items} selectedPostId={feedStart} profiles={data?.social?.profiles||{}} onClose={()=>setFeedStart(null)}/>}
   {editing&&own&&<EditProfile profile={profile} close={()=>setEditing(false)}/>}
  </main>;
 }

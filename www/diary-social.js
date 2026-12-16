@@ -7,7 +7,8 @@ const pageNames={ruled:'Ruled paper',grid:'Boxed paper',dots:'Dotted paper',none
 const colors={Cream:'#fff9f0',Blush:'#ffe8f0',Lavender:'#eee7ff',Mint:'#e6f7ee',Blue:'#e5f3ff',White:'#ffffff'};
 let diaryPhotos=[];
 let officialPage=0;
-let officialSwipeStart=null;
+const officialPageSize=4;
+const officialPageCount=()=>Math.ceil((getData().officialPosts||[]).length/officialPageSize);
 function textEscape(s){return e(s)}
 function diaryDate(d){const t=new Date(d);return Number.isFinite(t.getTime())?t.toLocaleDateString('en-US',{month:'2-digit',day:'2-digit',year:'numeric'}):''}
 function paperStyle(entry){
@@ -37,7 +38,7 @@ function officialCard(p){
     '<span class="official-thumbnail-platform">'+textEscape(p.platform)+'</span></div>'+
   '<div class="official-post-body"><div class="official-post-platform">USA50 OFFICIAL · '+textEscape(p.platform)+'</div>'+
   '<h3>'+textEscape(p.title)+'</h3><small>'+diaryDate(p.publishedAt)+'</small>'+
-  '<span class="official-open" aria-hidden="true">↗</span></div></a>'+remove+'</article>';
+  '<span class="official-open" aria-hidden="true"><svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M3 13 13 3M4 3h9v9"/></svg></span></div></a>'+remove+'</article>';
 }
 // Provider CDN thumbnails can expire or be unavailable. Keep the official post
 // link working and show the branded visual fallback instead of a broken image.
@@ -62,7 +63,8 @@ function ringAvatar(group,index){
  const member=(store?.members||[]).find(m=>m.name?.toLowerCase()===group.name?.toLowerCase());
  const emoji=member?.emoji||'✦';
  const isArielle=(member?.id==='arielle'||group.name?.toLowerCase()==='arielle');
- const inner=isArielle&&typeof cardPhoto==='string'?'<img src="'+textEscape(cardPhoto)+'" alt="" loading="lazy">':'<span>'+textEscape(emoji)+'</span>';
+ const src=member?.avatarUrl||store?.social?.profiles?.[group.id]?.avatarUrl||(isArielle&&typeof cardPhoto==='string'?cardPhoto:null);
+ const inner=src?'<img src="'+textEscape(src)+'" alt="" loading="lazy">':'<span>'+textEscape(emoji)+'</span>';
  return '<span class="diary-story-ring" style="--diary-ring-color:'+storyPalette[index%storyPalette.length]+'"><span class="diary-story-avatar">'+inner+'</span></span>';
 }
 function diaryStoryStrip(groups,canPost){
@@ -155,20 +157,23 @@ function openDiaryStory(id){
  storyIdol=id;storyIndex=group.entries.length-1;diaryStoryArchive();
 }
 function officialCarousel(posts){
- const count=posts.length;
+ const count=Math.ceil(posts.length/officialPageSize);
  officialPage=Math.max(0,Math.min(officialPage,count-1));
- const pages=posts.map((post,i)=>'<div class="official-page" role="group" aria-label="Official post '+(i+1)+' of '+count+'"><div class="official-social-grid">'+officialCard(post)+'</div></div>').join('');
- const dots=posts.map((_,i)=>'<button type="button" class="official-page-dot '+(i===officialPage?'active':'')+'" data-action="official-page" data-value="'+i+'" aria-current="'+(i===officialPage?'page':'false')+'" aria-label="Go to official post '+(i+1)+'"><span></span></button>').join('');
+ const pages=Array.from({length:count},(_,i)=>{
+  const group=posts.slice(i*officialPageSize,(i+1)*officialPageSize);
+  return '<div class="official-page" role="group" aria-label="Page '+(i+1)+' of '+count+'"><div class="official-social-grid">'+group.map(officialCard).join('')+'</div></div>';
+ }).join('');
+ const dots=Array.from({length:count},(_,i)=>'<button type="button" class="official-page-dot '+(i===officialPage?'active':'')+'" data-action="official-page" data-value="'+i+'" aria-current="'+(i===officialPage?'page':'false')+'" aria-label="Official posts page '+(i+1)+'"><span></span></button>').join('');
  return '<div class="official-carousel" aria-label="Swipe through USA50 official posts"><div class="official-carousel-track">'+pages+'</div></div>'+
  (count>1?'<nav class="official-carousel-controls" aria-label="Official channel posts">'+
- '<button type="button" data-action="official-prev" aria-label="Previous official post">‹</button>'+
+ '<button type="button" data-action="official-prev" aria-label="Previous official posts">‹</button>'+
  '<div class="official-page-dots">'+dots+'</div>'+
- '<button type="button" data-action="official-next" aria-label="Next official post">›</button>'+
- '<small>Post '+(officialPage+1)+' / '+count+'</small></nav>':'');
+ '<button type="button" data-action="official-next" aria-label="Next official posts">›</button>'+
+ '<small aria-live="polite">Page '+(officialPage+1)+' / '+count+'</small></nav>':'');
 }
 function updateOfficialCarouselPosition(){
  const carousel=document.querySelector('.official-carousel');
- if(carousel)carousel.scrollLeft=officialPage*(carousel.clientWidth/2);
+ if(carousel)carousel.scrollLeft=officialPage*carousel.clientWidth;
 }
 function updateOfficialCarouselControls(){
  const block=document.querySelector('.official-social-block'), controls=block?.querySelector('.official-carousel-controls');
@@ -178,7 +183,9 @@ function updateOfficialCarouselControls(){
   dot.setAttribute('aria-current',i===officialPage?'page':'false');
  });
  const label=controls.querySelector('small');
- if(label)label.textContent='Post '+(officialPage+1)+' / '+(getData().officialPosts||[]).length;
+ if(label)label.textContent='Page '+(officialPage+1)+' / '+officialPageCount();
+ const row=controls.querySelector('.official-page-dots'),active=row?.querySelector('.active');
+ if(row&&active)row.scrollLeft=active.offsetLeft-(row.clientWidth-active.offsetWidth)/2;
 }
 function officialDiarySection(){
  queueMicrotask(updateOfficialCarouselPosition);
@@ -192,7 +199,7 @@ function officialDiarySection(){
  '</section>';
 }
 const previousCommunity=communityScreen;
-communityScreen=function(){const page=previousCommunity();return page.includes('class="social-tabs"')?page.replace('<div class="social-tabs"',officialDiarySection()+'<div class="social-tabs"'):page;};
+communityScreen=function(){const page=previousCommunity();return page.includes('class="social-tabs"')?officialDiarySection()+page:page;};
 function diaryNewModal(){
  diaryPhotos=[];
  const options=Object.entries(pageNames).map(([key,label])=>'<option value="'+key+'">'+label+'</option>').join('');
@@ -244,13 +251,13 @@ function resizeDiaryPhoto(file){
 const previousDiaryAct=act;
 act=async function(name,node){
  if(name==='official-page'||name==='official-next'||name==='official-prev'){
-  const count=(getData().officialPosts||[]).length;
+  const count=officialPageCount();
   if(!count)return;
   officialPage=name==='official-page'?Number(node.dataset.value):officialPage+(name==='official-next'?1:-1);
   // Wrap at the ends so all posts remain reachable without dead-end arrows.
   officialPage=(officialPage+count)%count;
   const carousel=document.querySelector('.official-carousel');
-  if(carousel)carousel.scrollTo({left:officialPage*(carousel.clientWidth/2),behavior:'smooth'});
+  if(carousel)carousel.scrollTo({left:officialPage*carousel.clientWidth,behavior:window.matchMedia('(prefers-reduced-motion: reduce)').matches?'instant':'smooth'});
   updateOfficialCarouselControls();
   return;
  }
@@ -308,9 +315,9 @@ document.addEventListener('scroll',event=>{
  if(!event.target?.classList?.contains('official-carousel'))return;
  clearTimeout(carouselScrollTimer);
  carouselScrollTimer=setTimeout(()=>{
-  const carousel=event.target,count=(getData().officialPosts||[]).length;
+  const carousel=event.target,count=officialPageCount();
   if(!count||!carousel.clientWidth)return;
-  officialPage=Math.min(count-1,Math.max(0,Math.round(carousel.scrollLeft/(carousel.clientWidth/2))));
+  officialPage=Math.min(count-1,Math.max(0,Math.round(carousel.scrollLeft/carousel.clientWidth)));
   updateOfficialCarouselControls();
  },100);
 },true);
