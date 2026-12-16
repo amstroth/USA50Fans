@@ -39,7 +39,7 @@ function idolBubble(post){
 }
 function idolThreadSelector(){
  const selected=openThread();
- const ids=(store.members||[]).filter(m=>['arielle','jaylene','kellie','z','michelle','zoe','miu'].includes(m.id));
+ const ids=store.members||[];
  return '<nav class="idol-thread-list" aria-label="Choose an idol conversation">'+ids.map(m=>
  '<button type="button" data-action="idol-thread-select" data-value="'+e(m.id)+'" class="idol-thread-choice '+(m.id===selected?'selected':'')+'" aria-current="'+(m.id===selected?'page':'false')+'">'+
  '<span class="idol-thread-emoji">'+avatar(m)+'</span><span>'+e(m.name)+'</span>'+

@@ -1,5 +1,7 @@
 'use strict';
 const vipProgram=require('./vip-program.js');
+const {idolIds}=require('./idol-roster.js');
+const {canPublish,blogError,GRID_OPTIONS,cropFocus}=require('./social-formats.mjs');
 const {sourceUrl}=require('./social-links.mjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const FAN_DAILY_POST_LIMIT=5;
@@ -46,6 +48,13 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
   }
   function approvedFansite(uid){return db.fansites.some(f=>f.userId===uid&&f.status==='approved');}
   function role(u){return u?.role||'fan';}
+  function formatAllowed(user,kind){
+    return canPublish(kind,{fansite:approvedFansite(user.id),idol:role(user)==='idol'});
+  }
+  function postText(post){
+    const media=post.repostOf?uploads.origin(post)?.media:post.media;
+    return media?.kind==='blog'?[post.caption,...media.items.map(item=>item.text)].join('\n'):(post.caption||'');
+  }
   function defaultHandle(user){
     const slug=String(user.displayName||'fan').toLowerCase().normalize('NFKD').replace(/[^a-z0-9_]+/g,'').slice(0,17)||'fan';
     return slug+'_'+user.id.slice(0,4);
@@ -103,7 +112,7 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
     }
     const oshiCount=isIdol?Object.entries(state.profiles).filter(([id,x])=>role(account(id))==='fan'&&Array.isArray(x.oshiIds)&&x.oshiIds.includes(String(u.idolId||'').toLowerCase())).length:0;
     const equippedRing=p.ring||'classic';
-    return {id:uid,displayName:u.displayName,handle:p.handle,verifiedIdol:isIdol,verifiedStaff:isStaff,idolId:u.idolId||null,oshiCount,oshiIds:p.oshiIds||[],idolBorderColor:p.idolBorderColor||'#E63A84',rankBorder:newRankAward,bio:p.bio,avatarUrl:p.avatarUrl||null,ring:equippedRing,unlockedRings:u.state?.unlockedRings||['classic'],vipLevel:vipProgram.publicInfo(u).label,vipRank:vipProgram.publicInfo(u).level,followers,following,postsCount:state.posts.filter(post=>post.authorId===uid&&!post.hidden).length,fanXP:Math.max(0,p.xp||0),rank:stat?.rank||null,tier:stat?.tier||'Fan',fansite:approvedFansite(uid),isFollowing:Boolean(viewerId&&(state.follows[viewerId]||[]).includes(uid))};
+    return {id:uid,displayName:u.displayName,handle:p.handle,verifiedIdol:isIdol,verifiedStaff:isStaff,idolId:u.idolId||null,oshiCount,oshiIds:(p.oshiIds||[]).filter(id=>idolIds.includes(id)),idolBorderColor:p.idolBorderColor||'#E63A84',rankBorder:newRankAward,bio:p.bio,avatarUrl:p.avatarUrl||null,ring:equippedRing,unlockedRings:u.state?.unlockedRings||['classic'],vipLevel:vipProgram.publicInfo(u).label,vipRank:vipProgram.publicInfo(u).level,followers,following,postsCount:state.posts.filter(post=>post.authorId===uid&&!post.hidden).length,fanXP:Math.max(0,p.xp||0),rank:stat?.rank||null,tier:stat?.tier||'Fan',fansite:approvedFansite(uid),isFollowing:Boolean(viewerId&&(state.follows[viewerId]||[]).includes(uid))};
   }
 
   const IMAGE_TYPES={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp'},IMAGE_MAX=1200000;
@@ -215,7 +224,7 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
       const count=counts(post);
       return {id:post.id,authorId:post.authorId,category:post.category,caption:post.caption,media:uploads.describe(post),url:post.url,platform:post.platform,embedId:post.embedId,embedKind:post.embedKind,createdAt:post.createdAt,updatedAt:post.updatedAt||null,commentCount:(state.comments[post.id]||[]).length,thumbnailUrl:pictureUrl(post),hasCustomThumbnail:!!post.thumbnailManual,repostOf:post.repostOf||null,repostAuthor:post.repostAuthor||null,...count,heartedBy:(state.idolHearts[post.id]||[]).filter(x=>role(account(x))==='idol').map(x=>({id:x,name:account(x).displayName})),myHeart:uid?(state.idolHearts[post.id]||[]).includes(uid):false,myVote:uid?(state.votes[post.id]?.[uid]||0):0,isFollowing:Boolean(uid&&(state.follows[uid]||[]).includes(post.authorId))};
     });
-    return {posts,profiles,rankings:ranking,following:uid?(state.follows[uid]||[]):[],myProfile:uid?profiles[uid]:null,savedPostIds:uid?(profileFor(uid).savedPostIds||[]):[],notifications:uid?(state.notifications[uid]||[]).slice(-40).reverse():[],topHashtags:Object.entries(state.posts.filter(p=>!p.hidden).flatMap(p=>(p.caption.match(/#[A-Za-z0-9_]+/g)||[]).map(t=>t.toLowerCase())).reduce((a,h)=>(a[h]=(a[h]||0)+1,a),{})).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([tag,count])=>({tag,count})),top100Limit:100,earnings:{postPullPoints:50,dailyCreditedPosts:2,upvotesPerTicket:100},policy:'Demo awards, not real fancall entry or confirmed ticketing.',reports:role(user)==='admin'?state.reports.filter(x=>x.status==='pending').slice(-80):[],bans:role(user)==='admin'?state.bans:{}};
+    return {posts,profiles,rankings:ranking,following:uid?(state.follows[uid]||[]):[],myProfile:uid?profiles[uid]:null,savedPostIds:uid?(profileFor(uid).savedPostIds||[]):[],notifications:uid?(state.notifications[uid]||[]).slice(-40).reverse():[],topHashtags:Object.entries(state.posts.filter(p=>!p.hidden).flatMap(p=>(postText(p).match(/#[A-Za-z0-9_]+/g)||[]).map(t=>t.toLowerCase())).reduce((a,h)=>(a[h]=(a[h]||0)+1,a),{})).filter(([tag])=>tag!=='#kellie').sort((a,b)=>b[1]-a[1]).slice(0,12).map(([tag,count])=>({tag,count})),top100Limit:100,earnings:{postPullPoints:50,dailyCreditedPosts:2,upvotesPerTicket:100},policy:'Demo awards, not real fancall entry or confirmed ticketing.',reports:role(user)==='admin'?state.reports.filter(x=>x.status==='pending').slice(-80):[],bans:role(user)==='admin'?state.bans:{}};
   }
   // Reuse an in-flight lookup when the feed and profile open the same clip.
   const embedRequests=new WeakMap();
@@ -422,10 +431,11 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
       if(!allowed())return null;
       const category=data.category==='fansite'?'fansite':'fan';
       if(category==='fansite'&&!approvedFansite(u.id))return fail(res,403,'Fansite publishing requires management approval.'),null;
+      if(!formatAllowed(u,data.kind))return fail(res,403,data.kind==='grid'?'Grid posts are only for approved fansites.':'Blog posts are only for idols and approved fansites.'),null;
       if(existing)return existing;
       const caption=typeof data.caption==='string'?data.caption.trim():'';
       if(caption.length>650)return fail(res,400,'Use up to 650 characters.'),null;
-      return {id:id(),authorId:u.id,category,caption,url:null,platform:'USA50',embedKind:data.kind==='reel'?'native-reel':'carousel',
+      return {id:id(),authorId:u.id,category,caption,url:null,platform:'USA50',embedKind:data.kind==='reel'?'native-reel':data.kind,
         embedId:null,baseXP:15,createdAt:now(),hidden:false};
     }
     return uploads.publish(req,res,u,check,post=>creditPost(u,post,res));
@@ -474,8 +484,18 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
         const caption=typeof data.caption==='string'?data.caption.trim():'';
         if(caption.length>650)return fail(res,400,'Use up to 650 characters.'),true;
         if(data.category==='fansite'&&!approvedFansite(post.authorId))return fail(res,403,'Fansite publishing requires approval.'),true;
+        if(post.media&&!formatAllowed(u,post.media.kind))return fail(res,403,'You do not have access to edit this format.'),true;
+        if(post.media?.kind==='blog'&&data.texts!==undefined){
+          const error=blogError(data.texts,post.media.items.length);
+          if(error)return fail(res,400,error),true;
+          post.media.items.forEach((item,i)=>item.text=data.texts[i].trim());
+        }
+        if(post.media?.kind==='grid'){
+          if(GRID_OPTIONS.includes(data.layout))post.media.layout=data.layout;
+          if(Array.isArray(data.focus))post.media.items.forEach((item,i)=>item.focus=cropFocus(data.focus[i]));
+        }
         post.caption=caption;post.category=data.category==='fansite'?'fansite':'fan';post.updatedAt=now();
-        if(post.media?.kind==='carousel'&&Array.isArray(data.alts)){
+        if(post.media&&post.media.kind!=='reel'&&Array.isArray(data.alts)){
           post.media.items.forEach((item,i)=>{if(typeof data.alts[i]==='string')item.alt=data.alts[i].trim().slice(0,180);});
         }
         save();return json(res,200,{ok:true,postId:post.id,thumbnailUrl:pictureUrl(post)}),true;
@@ -587,11 +607,11 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
          if(role(u)==='idol')return fail(res,403,'Idol usernames are assigned from verified stage names.'),true;
          const handle=String(data.handle||'').replace(/^@/,'').trim();
          if(!/^[A-Za-z][A-Za-z0-9_]{2,21}$/.test(handle))return fail(res,400,'Username must be 3–22 letters, numbers or underscores, starting with a letter.'),true;
-         if(['arielle','jaylene','kellie','z','michelle','zoe','miu','usa50','nyc50','la50','admin','management'].includes(handle.toLowerCase())||Object.keys(db.users).some(uid=>uid!==u.id&&profileFor(uid)?.handle.toLowerCase()===handle.toLowerCase()))return fail(res,409,'Username already taken.'),true;
+         if([...idolIds,'kellie','usa50','nyc50','la50','admin','management'].includes(handle.toLowerCase())||Object.keys(db.users).some(uid=>uid!==u.id&&profileFor(uid)?.handle.toLowerCase()===handle.toLowerCase()))return fail(res,409,'Username already taken.'),true;
          p.handle=handle;
        }
        if(Object.hasOwn(data,'oshiIds')){
-         if(!Array.isArray(data.oshiIds)||data.oshiIds.length>7||data.oshiIds.some(x=>!['arielle','jaylene','kellie','z','michelle','zoe','miu'].includes(x)))return fail(res,400,'Invalid oshi selections.'),true;
+         if(!Array.isArray(data.oshiIds)||data.oshiIds.length>idolIds.length||data.oshiIds.some(x=>!idolIds.includes(x)))return fail(res,400,'Invalid oshi selections.'),true;
          p.oshiIds=[...new Set(data.oshiIds)];
        }
        if(Object.hasOwn(data,'idolBorderColor')){

@@ -26,10 +26,10 @@ assert.equal(get(fan).status,403);
 assert.equal(get({...admin,mustChangePassword:true}).status,403);
 assert.equal(get(admin).body.face.width,660);
 assert.equal(get(admin).body.face.height,1020);
-const draft=post(admin,'save',{title:'Test comeback',member:'Kellie',team:'NYC50',subgroup:'NYC50',status:'draft',isTest:true,releaseAt:'2026-01-01T00:00:00Z',cards:[]});
+const draft=post(admin,'save',{title:'Test comeback',member:'Jaylene',team:'NYC50',subgroup:'NYC50',status:'draft',isTest:true,releaseAt:'2026-01-01T00:00:00Z',cards:[]});
 assert.equal(draft.status,200);const packId=draft.body.pack.id;
 assert.ok(!app.publicAlbums().some(p=>p.id===packId));
-assert.equal(post(admin,'save',{id:packId,title:'Test comeback',member:'Kellie',team:'NYC50',subgroup:'NYC50',status:'published',cards:[{title:'First',rarity:'SSR',border:'none'}]}).status,400);
+assert.equal(post(admin,'save',{id:packId,title:'Test comeback',member:'Jaylene',team:'NYC50',subgroup:'NYC50',status:'published',cards:[{title:'First',rarity:'SSR',border:'none'}]}).status,400);
 const header=Buffer.alloc(30);header.write('RIFF');header.writeUInt32LE(22,4);header.write('WEBP',8);header.write('VP8X',12);header.writeUInt32LE(10,16);
 header.writeUIntLE(659,24,3);header.writeUIntLE(1019,27,3);
 const img=post(admin,'upload',{dataUrl:'data:image/webp;base64,'+header.toString('base64')});
@@ -56,23 +56,23 @@ assert.ok(get(admin).body.borderPresets.some(b=>b.id===borderId));
 assert.equal(post(admin,'border/save',{name:'Dreamy Pink Frame',artId:borderUpload.body.artId}).status,409);
 assert.equal(post(admin,'border/delete',{id:'R',confirm:'DELETE'}).status,404);
 const card={title:'First',rarity:'SSR',border:'none',artId:img.body.artId,
- overlayText:{value:'Kellie',fontFamily:'Georgia',fontSize:74,x:46.5,y:88,color:'#9057A9',align:'center',weight:'700',italic:true}};
-const scheduled=post(admin,'save',{id:packId,title:'Test comeback',member:'Kellie',team:'NYC50',subgroup:'NYC50',status:'scheduled',releaseAt:'2099-06-01T12:00:00Z',cards:[card]});
+ overlayText:{value:'Jaylene',fontFamily:'Georgia',fontSize:74,x:46.5,y:88,color:'#9057A9',align:'center',weight:'700',italic:true}};
+const scheduled=post(admin,'save',{id:packId,title:'Test comeback',member:'Jaylene',team:'NYC50',subgroup:'NYC50',status:'scheduled',releaseAt:'2099-06-01T12:00:00Z',cards:[card]});
 assert.equal(scheduled.status,200);
 assert.deepEqual(scheduled.body.pack.cards[0].overlayText,card.overlayText);
 assert.equal(app.publicAlbums().find(p=>p.id===packId).available,false);
 assert.ok(!app.publicCardsByPack()[packId]);
-const draftAgain=post(admin,'save',{id:packId,title:'Test comeback',member:'Kellie',team:'NYC50',subgroup:'NYC50',status:'draft',releaseAt:'2026-01-01T00:00:00Z',cards:scheduled.body.pack.cards});
+const draftAgain=post(admin,'save',{id:packId,title:'Test comeback',member:'Jaylene',team:'NYC50',subgroup:'NYC50',status:'draft',releaseAt:'2026-01-01T00:00:00Z',cards:scheduled.body.pack.cards});
 assert.equal(draftAgain.status,200);
 assert.ok(!app.publicAlbums().some(p=>p.id===packId));
-const released=post(admin,'save',{id:packId,title:'Test comeback',member:'Kellie',team:'NYC50',subgroup:'NYC50',status:'published',cards:draftAgain.body.pack.cards});
+const released=post(admin,'save',{id:packId,title:'Test comeback',member:'Jaylene',team:'NYC50',subgroup:'NYC50',status:'published',cards:draftAgain.body.pack.cards});
 assert.equal(released.status,200);
 assert.equal(app.publicAlbums().find(p=>p.id===packId).available,true);
 assert.equal(app.publicAlbums().find(p=>p.id===packId).odds.SSR,100);
 assert.equal(app.publicCardsByPack()[packId][0].border,'none');
 assert.deepEqual(app.publicCardsByPack()[packId][0].overlayText,card.overlayText);
 assert.equal(app.publicCardsByPack()[packId][0].title,'First');
-const sanitized=post(admin,'save',{id:packId,title:'Test comeback',member:'Kellie',team:'NYC50',subgroup:'NYC50',status:'published',
+const sanitized=post(admin,'save',{id:packId,title:'Test comeback',member:'Jaylene',team:'NYC50',subgroup:'NYC50',status:'published',
  cards:[{...released.body.pack.cards[0],overlayText:{value:'custom name',fontFamily:'Unknown<script>',fontSize:999,x:-10,y:150,color:'expression(red)',weight:'900',align:'bad'}}]});
 assert.equal(sanitized.status,200);
 const safe=sanitized.body.pack.cards[0].overlayText;
@@ -82,12 +82,12 @@ assert.equal(safe.x,0);assert.equal(safe.y,100);
 assert.equal(safe.color,'#68577D');assert.equal(safe.weight,'400');
 assert.equal(app.publicCardsByPack()[packId][0].overlayText.value,'custom name');
 
-const styled=post(admin,'save',{id:packId,title:'Test comeback',member:'Kellie',team:'NYC50',subgroup:'NYC50',status:'published',
+const styled=post(admin,'save',{id:packId,title:'Test comeback',member:'Jaylene',team:'NYC50',subgroup:'NYC50',status:'published',
  cards:[{...released.body.pack.cards[0],border:borderId}]});
 assert.equal(styled.status,200);
 assert.equal(app.publicCardsByPack()[packId][0].borderUrl,'/api/card-studio/art/'+borderUpload.body.artId);
 assert.equal(post(admin,'border/delete',{id:borderId,confirm:'DELETE'}).status,409);
-const unstyled=post(admin,'save',{id:packId,title:'Test comeback',member:'Kellie',team:'NYC50',subgroup:'NYC50',status:'published',
+const unstyled=post(admin,'save',{id:packId,title:'Test comeback',member:'Jaylene',team:'NYC50',subgroup:'NYC50',status:'published',
  cards:[{...styled.body.pack.cards[0],border:'none'}]});
 assert.equal(unstyled.status,200);
 assert.equal(post(admin,'border/delete',{id:borderId,confirm:'DELETE'}).status,200);
@@ -98,7 +98,7 @@ assert.equal(pull.body.rewards.length,1,'A custom pack pull awards exactly one i
 const reward=pull.body.rewards[0];
 assert.ok(['card','vipXP','pullPoints','idolTicket','merchCoupon'].includes(reward.type));
 if(reward.type==='card')assert.equal(reward.card.albumId,packId);
-if(reward.type==='idolTicket')assert.equal(reward.idolId,'kellie','Solo packs award only that idol ticket');
+if(reward.type==='idolTicket')assert.equal(reward.idolId,'jaylene','Solo packs award only that idol ticket');
 assert.equal(pull.body.fancallTicketsAwarded,reward.type==='idolTicket'?1:0);
 assert.equal(fan.state.stars,8700);
 const unavailable={};app.customPull({user:fan},unavailable,'/api/cards/pull',{albumId:'nyc50-debut'},fan);

@@ -8,7 +8,7 @@
  const labelTier=rank=>rank&&rank<=3?'UltraFan':rank&&rank<=10?'SuperFan':rank&&rank<=50?'BigFan':'Fan';
  const tierIcon=rank=>rank===1?'🥇':rank===2?'🥈':rank===3?'🥉':rank&&rank<=10?'✦':rank&&rank<=50?'♡':'';
  function socialTabs(){
-   const tabs=[['recent','Recent'],['top','Top Posts'],['following','Following'],['fansites','Fansites'],['rankings','Top 100']];
+   const tabs=[['recent','Recent'],['top','Top Posts'],['following','Following'],['blogs','Blogs'],['fansites','Fansites'],['rankings','Top 100']];
    return '<div class="social-tabs" role="tablist" aria-label="Community sections">'+tabs.map(t=>
      '<button type="button" role="tab" aria-selected="'+(socialTab===t[0])+'" class="social-tab '+(socialTab===t[0]?'selected':'')+'" data-action="social-tab" data-value="'+t[0]+'">'+t[1]+'</button>'
    ).join('')+'</div>';
@@ -23,6 +23,15 @@
      '</div><p class="social-fineprint">Tickets and perks are demo previews, not live contest entries. External-platform likes do not count; only in-app votes do. Community content is subject to moderation.</p></section>';
  }
  function socialEmbed(post){
+   if(post.media?.kind==='grid'){
+     const {images,rows,layout}=post.media;
+     const areas=rows.map(row=>'&quot;'+[...row].join(' ')+'&quot;').join(' ');
+     const ratio=layout==='rows'?Math.min(1.8,Math.ceil(images.length/rows.length)/rows.length):Math.min(1.8,rows[0].length/rows.length);
+     return '<div class="fan-upload-grid" style="grid-template-areas:'+areas+';grid-template-rows:repeat('+rows.length+',1fr);grid-template-columns:repeat('+rows[0].length+',1fr);aspect-ratio:'+ratio+'">'+images.map((image,i)=>
+       '<img style="grid-area:'+String.fromCharCode(97+i)+';object-position:'+Number(image.focus??50)+'% '+Number(image.focus??50)+'%" loading="lazy" src="'+e(image.url)+'" alt="'+e(image.alt||'Photo '+(i+1))+'">').join('')+'</div>';
+   }
+   if(post.media?.kind==='blog')return '<div class="fan-upload-blog">'+(post.caption?'<h3>'+e(post.caption)+'</h3>':'')+post.media.images.map((image,i)=>
+     '<figure><img loading="lazy" src="'+e(image.url)+'" alt="'+e(image.alt||'Photo '+(i+1))+'"><figcaption dir="auto">'+e(image.text||'')+'</figcaption></figure>').join('')+'</div>';
    if(post.media?.kind==='reel')return '<video class="fan-upload-video" controls playsinline preload="none" poster="'+e(post.media.poster)+'" src="'+e(post.media.url)+'"></video>';
    if(post.media?.kind==='carousel')return '<div class="fan-upload-gallery '+e(post.media.aspect)+'" aria-label="Photo carousel" tabindex="0">'+post.media.images.map((image,i)=>
      '<figure><img loading="lazy" src="'+e(image.url)+'" alt="'+e(image.alt||'Photo '+(i+1))+'">'+(post.media.images.length>1?'<figcaption>'+(i+1)+' / '+post.media.images.length+'</figcaption>':'')+'</figure>').join('')+'</div>';
@@ -45,7 +54,7 @@
    const mark=author.fansite?'<span class="social-mini-badge">Fansite ✓</span>':'';
    return '<article class="glass social-post" id="socialpost-'+e(p.id)+'">'+
      '<div class="social-post-head"><div class="social-avatar '+(author.verifiedIdol?'usa50-feed-idol-avatar':author.rank===1?'usa50-feed-gold-avatar':author.rank===2?'usa50-feed-silver-avatar':author.rank===3?'usa50-feed-bronze-avatar':author.rank&&author.rank<=10?'usa50-feed-top-avatar':'')+'">'+(author.avatarUrl?'<img src="'+e(author.avatarUrl)+'" alt="">':e(author.displayName.slice(0,1).toUpperCase()))+'</div><div class="social-post-author">'+code+'<small>'+e(labelDate(p.createdAt))+'</small></div>'+mark+'</div>'+
-     (p.repostOf?'<p class="social-repost-attribution">↻ Reposted from @'+e(p.repostAuthor||'fan')+'</p>':'')+socialEmbed(p)+'<p class="social-caption">'+e(p.caption)+'</p>'+
+     (p.repostOf?'<p class="social-repost-attribution">↻ Reposted from @'+e(p.repostAuthor||'fan')+'</p>':'')+socialEmbed(p)+(p.media?.kind==='blog'?'':'<p class="social-caption">'+e(p.caption)+'</p>')+
      '<div class="social-post-footer"><div class="social-votes">'+
        '<button aria-label="Upvote" class="social-vote '+(p.myVote===1?'on':'')+'" data-action="social-vote" data-value="'+e(p.id)+'" data-vote="1">▲ '+Number(p.upvotes||0)+'</button>'+
        '<button aria-label="Downvote" class="social-vote down '+(p.myVote===-1?'on':'')+'" data-action="social-vote" data-value="'+e(p.id)+'" data-vote="-1">▼ '+Number(p.downvotes||0)+'</button>'+
@@ -57,8 +66,13 @@
        (isMine?'':isAdmin?'<button class="text-btn" data-action="social-admin-hide" data-value="'+e(p.id)+'">Remove</button>':'<button class="text-btn" data-action="social-report" data-value="'+e(p.id)+'">Report</button>')+
        '</div></div></article>';
  }
- function searchMarkup(){return '<form id="usa50-social-search-form" class="usa50-social-search-form"><input type="search" name="query" maxlength="55" placeholder="Search hashtags or posts" value="'+e(socialQuery)+'" aria-label="Search posts and hashtags"><button type="submit" class="btn tiny">Search</button>'+(socialQuery?'<button type="button" class="btn tiny secondary" data-action="usa50-search-clear">Clear</button>':'')+'</form>'+
- '<div class="usa50-popular-tags"><small>Top hashtags</small>'+((getSocial().topHashtags||[]).length?(getSocial().topHashtags||[]).slice(0,7):[{tag:'#truelove'},{tag:'#arielle'},{tag:'#nyc50'}]).map(x=>'<button type="button" data-action="usa50-search-tag" data-value="'+e(x.tag)+'">'+e(({'#truelove':'#TrueLove','#arielle':'#Arielle','#nyc50':'#NYC50'})[x.tag]||x.tag)+'</button>').join('')+'</div>';
+ function searchMarkup(){
+   const tags=['#USA50','#NYC50','#LA50',...(store.members||[]).map(m=>'#'+m.name)];
+   for(const {tag} of (getSocial().topHashtags||[]).slice(0,7)){
+    if(!tags.some(t=>t.toLowerCase()===tag.toLowerCase()))tags.push(tag);
+   }
+   return '<form id="usa50-social-search-form" class="usa50-social-search-form"><input type="search" name="query" maxlength="55" placeholder="Search hashtags or posts" value="'+e(socialQuery)+'" aria-label="Search posts and hashtags"><button type="submit" class="btn tiny">Search</button>'+(socialQuery?'<button type="button" class="btn tiny secondary" data-action="usa50-search-clear">Clear</button>':'')+'</form>'+
+ '<div class="usa50-popular-tags"><small>Hashtags</small>'+tags.map(tag=>'<button type="button" data-action="usa50-search-tag" data-value="'+e(tag)+'">'+e(tag)+'</button>').join('')+'</div>';
  }
  function socialFeed(){
    let posts=getPosts().slice();
@@ -66,9 +80,15 @@
    else posts.sort((a,b)=>Date.parse(b.createdAt)-Date.parse(a.createdAt));
    if(socialTab==='following')posts=posts.filter(p=>getSocial().following.includes(p.authorId));
    if(socialTab==='fansites')posts=posts.filter(p=>p.category==='fansite');
-    if(socialQuery.trim())posts=posts.filter(p=>{const q=socialQuery.trim().toLowerCase();return (p.caption||'').toLowerCase().includes(q)||(getPerson(p.authorId)?.handle||'').toLowerCase().includes(q.replace(/^@/,''));});
+   if(socialTab==='blogs')posts=posts.filter(p=>p.media?.kind==='blog');
+   if(socialQuery.trim())posts=posts.filter(p=>{
+     const q=socialQuery.trim().toLowerCase();
+     const words=[p.caption,...(p.media?.images||[]).map(item=>item.text)].join('\n').toLowerCase();
+     if(/^#[a-z0-9_]+$/.test(q))return words.match(/#[a-z0-9_]+/g)?.includes(q);
+     return words.includes(q)||(getPerson(p.authorId)?.handle||'').toLowerCase().includes(q.replace(/^@/,''));
+   });
    const special=socialTab==='fansites'?
-      '<section class="glass panel social-fansite-banner"><span class="eyebrow">FANSITES · PROFESSIONAL CREATOR PROGRAM</span><h2>Through the fans’ lens ✦</h2><p>Approved high-quality USA50 photographers and videographers receive priority press-area opportunities, press gifts, and—proposed for each comeback—one complimentary event and two discounted event passes, subject to venue capacity and management approval.</p><button class="btn" data-action="open-fansite-application">Apply to Be a Fansite '+icon('arrow',15)+'</button><p class="social-fineprint">Application requires camera equipment details and a strong original USA50 portfolio. Access is not yet active.</p></section>'+
+      '<section class="glass panel social-fansite-banner"><span class="eyebrow">FANSITES · PROFESSIONAL CREATOR PROGRAM</span><h2>Through the fans’ lens ✦</h2><p>Approved high-quality USA50 photographers and videographers receive priority press-area opportunities, press gifts, and—proposed for each comeback—one complimentary event and two discounted event passes, subject to venue capacity and management approval.</p><button class="btn" data-action="open-fansite-application">Apply to Be a Fansite '+icon('arrow',15)+'</button><p class="social-fineprint">Application requires camera equipment details and a strong original USA50 portfolio. Publishing requires management approval.</p></section>'+
        '<div class="social-section-heading"><h2>Approved Fansites</h2></div>'+fansiteFeed()+
        '<div class="social-section-heading"><h2>Fansite Content</h2></div>':'';
    const text=socialTab==='top'?'Top Posts':socialTab==='following'?'Following':socialTab==='fansites'?'Fansite Posts':'';
@@ -115,6 +135,7 @@
      btn('ⓘ','social-tour-show','aria-label="Social information" title="Social information"','btn secondary social-help-button')+'</div>';
    if(openSocialProfile)return page+socialProfileView();
    
+   if(socialTab!=='rankings')page+=searchMarkup();
    page+=socialTabs();
    page+=socialTab==='rankings'?socialRanking():socialFeed();
    return page;
@@ -162,6 +183,9 @@
  };
  const previousAct=act;
  act=async function(name,node){
+   if(name==='usa50-search-tag'||name==='usa50-search-clear'){
+     socialQuery=node.dataset.value===socialQuery?'':node.dataset.value||'';render();return;
+   }
    if(name==='social-tab'){socialTab=node.dataset.value;openSocialProfile=null;render();return;}
    if(name==='social-tour-dismiss'){hideModal();return;}
    if(name==='social-tour-show'){showSocialTutorial();return;}
@@ -226,7 +250,7 @@
  const previousSubmit=submitForm;
  submitForm=async function(form){
    const v=Object.fromEntries(new FormData(form));
-   if(form.id==='usa50-social-search-form'){socialQuery=String(v.query||'').trim().slice(0,55);socialTab='recent';render();return;}
+   if(form.id==='usa50-social-search-form'){socialQuery=String(v.query||'').trim().slice(0,55);render();return;}
    if(form.id==='social-post-form'){
      const result=await request('/api/social/post',{method:'POST',body:JSON.stringify(v)});
      hideModal();socialTab=v.category==='fansite'?'fansites':'recent';openSocialProfile=null;await refresh();

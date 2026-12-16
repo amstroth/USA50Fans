@@ -1,6 +1,11 @@
 import React from 'react';
 import {dateLabel,number} from './api';
 const paths={
+ grid:<><rect x="3" y="3" width="18" height="18" rx="3"/><path d="M14 3v10H3m11-5h7M9 13v8m6-5h6m-6 0v5"/></>,
+ blog:<><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9zM14 3v6h6M8 13h8M8 17h6"/><rect x="8" y="7" width="2" height="2" rx=".5"/></>,
+ lock:<><rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3m-4 5v2"/></>,
+ play:<path d="M6 4l13 8-13 8z" fill="currentColor"/>,
+ pause:<path d="M8 5v14m8-14v14" strokeWidth="4"/>,
  photos:<><rect x="3" y="5" width="16" height="16" rx="3"/><path d="M7 2h11a4 4 0 0 1 4 4v11M3 16l5-5 4 4 2-2 5 5"/><circle cx="14" cy="9" r="1"/></>,
  film:<><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M4 9h16M8 3l3 6m3-6 3 6m-7 3 5 3-5 3z"/></>,
  type:<><path d="M3 18 8.5 5 14 18M5 14h7M21 12v6m0-3a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 1 1 6.4 0"/></>,

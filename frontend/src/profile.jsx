@@ -4,6 +4,7 @@ import {useApp} from './state';
 import {Avatar,Badge,Empty,Heading,Icon,VerifiedStar,rankTone,VipBadge} from './ui';
 import {api,dateLabel,number} from './api';
 import {CropPhoto,preparePhoto,PROFILE_IMAGE_ACCEPT} from './photo-crop';
+import {Spread} from './post-media';
 import {PostCard} from './social';
 import {profileTabs,profilePosts} from './social-browsing.mjs';
 import {FriendActions} from './fan-messages';
@@ -154,7 +155,7 @@ function ProfileEmbedPreview({post}){
 function ProfilePostTile({post,onOpen}){
  return <div className="profile-post-tile">
   <button type="button" className="profile-post-open" onClick={()=>onOpen(post.id)} aria-label={'View '+(post.caption||'post')+' in scrolling profile feed'}>
-   {post.media?<><img src={post.media.poster} loading="lazy" alt={post.media.images?.[0]?.alt||post.caption||'Post cover'}/><span className="post-format-badge"><Icon name={post.media.kind==='reel'?'film':'photos'} size={18}/>{post.media.images?.length}</span></>:post.embedKind==='text'?<span className="text-post-tile"><Icon name="messages" size={18}/><span dir="auto">{post.caption}</span></span>:<><PostThumbnail post={post}/><small>{post.caption?.slice(0,64)}</small></>}
+   {post.media?<>{post.media.kind==='grid'?<Spread images={post.media.images} layout={post.media.layout}/>:<img src={post.media.poster} loading="lazy" alt={post.media.images?.[0]?.alt||post.caption||'Post cover'}/>}<span className="post-format-badge"><Icon name={({reel:'film',grid:'grid',blog:'blog'})[post.media.kind]||'photos'} size={18}/>{post.media.images?.length}</span></>:post.embedKind==='text'?<span className="text-post-tile"><Icon name="messages" size={18}/><span dir="auto">{post.caption}</span></span>:<><PostThumbnail post={post}/><small>{post.caption?.slice(0,64)}</small></>}
   </button>
  </div>;
 }

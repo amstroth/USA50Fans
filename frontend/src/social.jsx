@@ -5,8 +5,9 @@ import {DiaryAuthorPhoto} from './diary';
 import {groupDiaries} from './navigation.mjs';
 import {Avatar,Badge,Empty,Icon,SectionTitle,VerifiedStar,rankTone} from './ui';
 import {api,dateLabel,safeUrl} from './api';
-import {browseFeed,initialFeed,PAGE_SIZE} from './social-browsing.mjs';
+import {browseFeed,initialFeed,PAGE_SIZE,suggestedTags} from './social-browsing.mjs';
 import {isFan} from './fan-state';
+import {canPublish,blogError} from '../../social-formats.mjs';
 import {sourceUrl} from '../../social-links.mjs';
 import {PhotoEditor,ReelEditor,PostMedia,useMediaDraft} from './post-media';
 import {preparePhoto,PROFILE_IMAGE_ACCEPT} from './photo-crop';
@@ -237,8 +238,9 @@ export function PostCard({post,author,onOpenProfile}){
    {author?.rank&&<button className={'social-rank-link rank-tone-'+rankTone(author.rank)} onClick={()=>navigate('rankings')} title="View Fan Rankings"><Badge tone="pink">#{author.rank} Fan <Icon name="chevron" size={12}/></Badge></button>}
   </header>
   {post.repostOf&&<div className="repost-line">↻ Reposted from @{post.repostAuthor}</div>}
+  {post.media?.kind==='blog'&&post.caption&&<h3 className="blog-title" dir="auto">{post.caption}</h3>}
   {post.media?<PostMedia media={post.media}/>:post.url&&<Media post={post} key={post.url}/>}
-  {post.caption&&<p className="post-caption" dir="auto">{post.caption}</p>}
+  {post.media?.kind!=='blog'&&post.caption&&<p className="post-caption" dir="auto">{post.caption}</p>}
   <footer className="post-footer">
    <div className="post-actions">
     <button disabled={own||Boolean(busy)} aria-label={'Upvote · '+(post.upvotes||0)} aria-pressed={post.myVote===1} className={post.myVote===1?'selected':''} onClick={()=>interact('up','/api/social/vote',{postId:post.id,vote:1})}>▲ {post.upvotes||0}</button>
@@ -260,7 +262,22 @@ export function PostCard({post,author,onOpenProfile}){
   {limitOpen&&<DailyPostLimitPopup onClose={()=>setLimitOpen(false)}/>}
  </article>;
 }
-const formats=[['carousel','Carousel','photos'],['link','External link','chain'],['reel','Reel','film'],['text','Text','type']];
+const formats=[['carousel','Carousel','photos'],['link','External link','chain'],['reel','Reel','film'],['text','Text','type'],['grid','Grid','grid'],['blog','Blog','blog']];
+function FormatNotice({kind,close}){
+ const ref=useRef(null);
+ useEffect(()=>{
+  const dialog=ref.current;dialog.showModal();
+  return ()=>dialog.close();
+ },[]);
+ return <dialog ref={ref} className="format-notice" aria-labelledby="access-title" aria-describedby="access-detail"
+  onCancel={e=>{e.preventDefault();close();}} onClick={e=>{if(e.target===ref.current)close();}}>
+  <div><span><Icon name="lock" size={26}/></span>
+   <h2 id="access-title">{kind==='grid'?'Grid is for fansites only':'Blog posts are for idols and fansites'}</h2>
+   <p id="access-detail">{kind==='grid'?'Only approved fansites can publish a photo spread. You can still share these photos as a carousel.':'Only idols and approved fansites can publish blog posts. Everyone can read them in Social.'}</p>
+   <button type="button" onClick={close}>Got it</button>
+  </div>
+ </dialog>;
+}
 function LinkOptions({url,setUrl,source,preview,pickCover,clearCover}){
  const [expanded,setExpanded]=useState(false);
  return <section className="external-options">
@@ -297,14 +314,20 @@ export function Compose({close,post=null,onPublished}){
  const [busy,setBusy]=useState(''),[error,setError]=useState(''),[limitOpen,setLimitOpen]=useState(false);
  const [confirmDelete,setConfirmDelete]=useState(false),[deleting,setDeleting]=useState(false);
  const input=useRef(null),problem=useRef(null);
+ const [locked,setLocked]=useState('');
+ const allowed=key=>canPublish(key,{fansite:data.social.myProfile?.fansite,idol:data.me?.role==='idol'});
  const draft=useMediaDraft(post?.media);
- const {photos,clip}=draft,linked=kind==='link',source=linked&&sourceUrl(url),native=kind==='carousel'||kind==='reel';
+ const {photos,clip,layout,texts,focus}=draft,linked=kind==='link',source=linked&&sourceUrl(url);
+ const photoFormat=['carousel','grid','blog'].includes(kind),native=photoFormat||kind==='reel';
  const author=editing?data.social.profiles?.[post.authorId]:data.social.myProfile;
  const minimum=linked?6:kind==='text'?1:0;
- const ready=!busy&&caption.trim().length>=minimum&&(!linked||source)&&(!native||editing||(kind==='carousel'?photos.length>0:clip?.end>0));
+ const mediaReady=kind==='reel'?editing||clip?.end>0:!photoFormat||
+  (photos.length>=(kind==='grid'?2:1)&&(kind!=='blog'||!blogError(texts,photos.length)));
+ const ready=!busy&&(post?.repostOf||allowed(kind))&&caption.trim().length>=minimum&&(!linked||source)&&mediaReady;
  const dirty=caption!==(post?.caption||'')||url!==(post?.url||'')||category!==(post?.category||'fan')||
   cover!==(post?.hasCustomThumbnail?post.thumbnailUrl:null)||(!editing&&(photos.length||clip))||
-  (editing&&photos.some((item,i)=>item.alt!==post.media?.images?.[i]?.alt));
+  (editing&&((kind==='grid'&&layout!==post.media.layout)||
+   photos.some((item,i)=>item.alt!==post.media.images[i].alt||item.text!==post.media.images[i].text||item.focus!==post.media.images[i].focus)));
  function cancel(){
   if(!busy&&!deleting&&(!dirty||window.confirm('Discard your changes?')))close();
  }
@@ -312,6 +335,7 @@ export function Compose({close,post=null,onPublished}){
   function escape(e){
    if(e.key!=='Escape'||e.defaultPrevented)return;
    e.preventDefault();
+   if(locked){setLocked('');return;}
    if(confirmDelete){if(!deleting)setConfirmDelete(false);return;}
    cancel();
   }
@@ -333,7 +357,7 @@ export function Compose({close,post=null,onPublished}){
   try{
    const payload={caption,category,url:linked?url.trim():null,...(editing?{postId:post.id}:{}),
     ...(linked&&cover?.startsWith('data:')?{thumbnailDataUrl:cover}:post?.hasCustomThumbnail&&!cover?{clearThumbnail:true}:{}),
-    ...(editing&&kind==='carousel'&&!post.repostOf?{alts:photos.map(p=>p.alt)}:{})};
+    ...(editing&&photoFormat&&!post.repostOf?{alts:photos.map(p=>p.alt),...(kind==='grid'?{layout,focus}:kind==='blog'?{texts}:{})}:{})};
    const files=!editing&&native;
    const body=files?await draft.upload(kind,{caption,category}):payload;
    const result=await api(editing?'/api/social/post-edit':files?'/api/social/upload':'/api/social/post',{method:'POST',body});
@@ -362,11 +386,7 @@ export function Compose({close,post=null,onPublished}){
   setCaption(next);input.current?.focus();
   requestAnimationFrame(()=>input.current?.setSelectionRange(next.length,next.length));
  }
- const tags=['#USA50','#NYC50','#LA50'];
- for(const {tag} of data.social.topHashtags||[]){
-  if(tags.length===6)break;
-  if(tag.length<=20&&!tags.some(t=>t.toLowerCase()===tag.toLowerCase()))tags.push(tag);
- }
+ const tags=suggestedTags(data.members||[],data.social.topHashtags);
  const sheet=<div className="post-studio" role={editing?'dialog':undefined} aria-modal={editing?'true':undefined} aria-label={editing?'Edit Social post':undefined}>
   <form onSubmit={submit}>
    <header className="studio-top"><div>
@@ -377,8 +397,9 @@ export function Compose({close,post=null,onPublished}){
    <fieldset disabled={!!busy||deleting} className="studio-body">
     {!post?.media&&<div role="group" aria-label="Post type" className="format-picker">
      {formats.filter(([key])=>!editing||['text','link'].includes(key)).map(([key,label,icon])=>
-      <button type="button" key={key} aria-pressed={kind===key} onClick={()=>{setKind(key);setError('');}}>
-       <Icon name={icon} size={23}/>{label}
+      <button type="button" key={key} aria-label={label} aria-pressed={kind===key} title={!allowed(key)?label+' (locked)':undefined}
+       onClick={()=>{if(!allowed(key)){setLocked(key);return;}setKind(key);setError('');}}>
+       <span className="format-symbol"><Icon name={icon} size={23}/>{!allowed(key)&&<i><Icon name="lock" size={12}/></i>}</span>{label}
       </button>)}
     </div>}
     <div className="studio-byline">
@@ -391,14 +412,14 @@ export function Compose({close,post=null,onPublished}){
     <div className={'studio-layout format-'+kind+(native||linked?' with-media':'')}>
      {native&&<div className="studio-asset">
       {editing&&(kind==='reel'||post.repostOf)?<PostMedia media={post.media}/>:
-       kind==='carousel'?<PhotoEditor draft={draft} busy={!!busy} setBusy={setBusy} setError={setError} editing={editing}/>:
+       photoFormat?<PhotoEditor kind={kind} draft={draft} busy={!!busy} setBusy={setBusy} setError={setError} editing={editing}/>:
         <ReelEditor draft={draft} busy={!!busy} setError={setError}/>}
      </div>}
      {linked&&<LinkOptions url={url} setUrl={setUrl} source={source} preview={cover} pickCover={pickCover} clearCover={()=>setCover(null)}/>}
      <div className="studio-copy">
-      {kind!=='text'&&<label htmlFor="studio-caption">Caption <small>{linked?'At least 6 characters':'Optional'}</small></label>}
-      <textarea id="studio-caption" aria-label={kind==='text'?'Post text':'Caption'} dir="auto" ref={input} value={caption} rows={kind==='text'?5:3}
-       minLength={minimum} maxLength={650} required={minimum>0} placeholder={kind==='text'?'What’s on your mind?':'Write a caption…'}
+      {kind!=='text'&&<label htmlFor="studio-caption">{kind==='blog'?'Blog title':'Caption'} <small>{linked?'At least 6 characters':'Optional'}</small></label>}
+      <textarea id="studio-caption" aria-label={kind==='text'?'Post text':kind==='blog'?'Blog title':'Caption'} dir="auto" ref={input} value={caption} rows={kind==='text'?5:3}
+       minLength={minimum} maxLength={650} required={minimum>0} placeholder={kind==='text'?'What’s on your mind?':kind==='blog'?'Give your story a title…':'Write a caption…'}
        onChange={e=>setCaption(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)&&ready){e.preventDefault();e.currentTarget.form.requestSubmit();}}}/>
       <div className="caption-tools">
        <button type="button" onClick={()=>addTag('#')} disabled={caption.length>648}><Icon name="hash" size={18}/>Hashtag</button>
@@ -412,6 +433,7 @@ export function Compose({close,post=null,onPublished}){
     {editing&&<button className="social-delete-post-button" type="button" onClick={()=>setConfirmDelete(true)}>Delete post permanently</button>}
    </fieldset>
   </form>
+  {locked&&<FormatNotice kind={locked} close={()=>setLocked('')}/>}
   {confirmDelete&&<div className="social-delete-confirm-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!deleting)setConfirmDelete(false);}}>
    <section className="social-delete-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-post-title" aria-describedby="delete-post-explanation">
     <div className="social-delete-warning-icon" aria-hidden="true"><Icon name="alert-triangle" size={25}/></div>
@@ -433,6 +455,7 @@ function EmptyFeed({tab,query,onReset}){
  const reset=<button className="action secondary" onClick={onReset}>{query.trim()?'Clear filters':'Browse recent posts'}</button>;
  if(query.trim())return <Empty title="No matching posts" detail="Try a different hashtag or username." action={reset}/>;
  if(tab==='following')return <Empty title="No recent posts from people you follow" detail="Tap a username in the feed to follow a creator." action={reset}/>;
+ if(tab==='blogs')return <Empty title="No blog posts yet" detail="Photo stories from idols and approved fansites will appear here." action={reset}/>;
  if(tab==='fansites')return <Empty title="No recent fansite posts" action={reset}/>;
  return <Empty title="No posts yet" detail="Share a thought, photo carousel, Reel or link."/>;
 }
@@ -454,7 +477,7 @@ export function SocialPage(){
   back.current=null;
  },[routeDetail]);
  function closeComposer(){
-  if(back.current!=null)window.history.back();
+  if(back.current!=null||(window.history.state?.fromPlus&&!published.current))window.history.back();
   else window.location.replace('#/community');
  }
  if(routeDetail==='new'&&data.me)return <Compose close={closeComposer} onPublished={(id,category)=>{
@@ -470,14 +493,13 @@ export function SocialPage(){
    <button className="action primary" onClick={()=>{back.current=window.scrollY;message('');navigate('community','new');}}><Icon name="plus" size={17}/> New Post</button>
   </div>
   <div className="social-search"><Icon name="community"/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search hashtags or usernames" aria-label="Search Social posts"/>{query&&<button onClick={()=>setQuery('')} aria-label="Clear search"><Icon name="x" size={16}/></button>}</div>
-  {social.topHashtags?.length>0&&<div className="tag-strip"><small>Top hashtags</small>
-   {social.topHashtags.slice(0,8).map(({tag})=>{
-    const active=query.trim().toLowerCase()===tag;
-    const label=({'#truelove':'#TrueLove','#arielle':'#Arielle','#nyc50':'#NYC50'})[tag]||tag;
-    return <button key={tag} aria-pressed={active} onClick={()=>setQuery(active?'':tag)}>{label}</button>;
+  <div className="tag-strip"><small>Hashtags</small>
+   {suggestedTags(data.members||[],social.topHashtags).map(tag=>{
+    const active=query.trim().toLowerCase()===tag.toLowerCase();
+    return <button key={tag} aria-pressed={active} onClick={()=>setQuery(active?'':tag)}>{tag}</button>;
    })}
-  </div>}
-  <div className="segmented-tabs social-tabs" role="group" aria-label="Filter posts">{[['recent','Recent'],['top','Top'],['following','Following'],['fansites','Fansites']].map(([key,label])=><button key={key} aria-pressed={tab===key} className={tab===key?'selected':''} onClick={()=>setTab(key)}>{label}</button>)}</div>
+  </div>
+  <div className="segmented-tabs social-tabs" role="group" aria-label="Filter posts">{[['recent','Recent'],['top','Top'],['following','Following'],['blogs','Blogs'],['fansites','Fansites']].map(([key,label])=><button key={key} aria-pressed={tab===key} className={tab===key?'selected':''} onClick={()=>setTab(key)}>{label}</button>)}</div>
   {tab==='fansites'&&<div className="react-note"><strong>Fansites Program</strong><p>Approved fansites can share photography and performance media. Management approval is required.</p><button className="text-link" onClick={()=>navigate('fansites')}>Apply or view fansites →</button></div>}
   <div className="social-column">
    {posts.map(p=><PostCard key={p.id} post={p} author={social.profiles?.[p.authorId]}/>)}

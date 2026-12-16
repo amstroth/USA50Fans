@@ -8,6 +8,7 @@ const {Readable}=require('node:stream');
 const {execFile}=require('node:child_process');
 const {promisify}=require('node:util');
 const run=promisify(execFile);
+const {PHOTO_LIMIT,gridRows,GRID_OPTIONS,blogError,cropFocus}=require('./social-formats.mjs');
 const MB=1_000_000,MAX_UPLOAD=40*MB,MAX_REQUEST=MAX_UPLOAD+65536;
 const reserve=100*MB;
 const capacity=(Number(process.env.SOCIAL_MEDIA_MB)||200)*MB;
@@ -28,11 +29,11 @@ async function formData(req){
  try{
   const form=await new Response(limited,{headers:{'content-type':req.headers['content-type']}}).formData();
   const meta=form.get('post');
-  if(typeof meta!=='string'||meta.length>6000)reject('Invalid post details.');
+  if(typeof meta!=='string'||meta.length>40000)reject('Invalid post details.');
   const data=JSON.parse(meta);
-  if(!data||!['carousel','reel'].includes(data.kind))reject('Choose Carousel or Reel.');
+  if(!data||!['carousel','reel','grid','blog'].includes(data.kind))reject('Choose a valid media format.');
   const files=form.getAll('media');
-  if(!files.length||files.length>(data.kind==='carousel'?10:1)||files.some(f=>!(f instanceof File)||!f.size))reject('Choose 1–10 photos or one video.');
+  if(!files.length||files.length>(data.kind==='reel'?1:PHOTO_LIMIT)||files.some(f=>!(f instanceof File)||!f.size))reject('Choose 1–12 photos or one video.');
   if(files.reduce((n,f)=>n+f.size,0)>MAX_UPLOAD)reject('Choose a file under 40 MB.',413);
   return {data,files};
  }catch(e){if(e.status)throw e;reject('Could not read your upload. Select your files again.');}
@@ -48,7 +49,12 @@ async function convert(args,video=false){
  }
 }
 const strip=['-map_metadata','-1','-map_chapters','-1','-sn','-dn','-threads','2'];
-async function carousel(files,data,work){
+async function photoPost(files,data,work){
+ if(data.kind==='grid'&&files.length<2)reject('Select at least two photos for a grid.');
+ if(data.kind==='blog'){
+  const error=blogError(data.texts,files.length);
+  if(error)reject(error);
+ }
  const items=[];
  for(const [i,file] of files.entries()){
   if(file.size>1_500_000)reject('This photo is too large. Please try another photo.');
@@ -59,8 +65,14 @@ async function carousel(files,data,work){
   const name=i+'.jpg';
   await convert(['-f','mjpeg','-i',src,...strip,'-vf','scale=w=min(1440\\,iw):h=min(1440\\,ih):force_original_aspect_ratio=decrease',
    '-frames:v','1','-q:v','3',path.join(work,name)]);
-  items.push({name,alt:typeof data.alts?.[i]==='string'?data.alts[i].trim().slice(0,180):''});
+  const alt=typeof data.alts?.[i]==='string'?data.alts[i].trim().slice(0,180):'';
+  const item={name,alt};
+  if(data.kind==='blog')item.text=data.texts[i].trim();
+  if(data.kind==='grid')item.focus=cropFocus(data.focus?.[i]);
+  items.push(item);
  }
+ if(data.kind==='grid')return {kind:'grid',layout:GRID_OPTIONS.includes(data.layout)?data.layout:'mosaic',items};
+ if(data.kind==='blog')return {kind:'blog',items};
  return {kind:'carousel',aspect:['square','portrait','fit'].includes(data.aspect)?data.aspect:'fit',items};
 }
 async function reel(file,data,work){
@@ -123,7 +135,9 @@ module.exports=function socialMedia({dataDir,state,fail}){
   if(!media)return null;
   const urls=media.items.map(item=>'/api/social/media/'+source.id+'/'+item.name);
   if(media.kind==='reel')return {kind:'reel',poster:urls[0],url:urls[1],duration:media.duration,muted:media.muted};
-  return {kind:'carousel',poster:urls[0],aspect:media.aspect,images:media.items.map((item,i)=>({url:urls[i],alt:item.alt}))};
+  const images=media.items.map((item,i)=>({url:urls[i],alt:item.alt,text:item.text,focus:item.focus}));
+  if(media.kind==='grid')return {kind:'grid',poster:urls[0],layout:media.layout,rows:gridRows(images.length,media.layout),images};
+  return {kind:media.kind,poster:urls[0],aspect:media.aspect,images};
  }
  function space(bytes){
   if(!root)noSpace();
@@ -144,7 +158,7 @@ module.exports=function socialMedia({dataDir,state,fail}){
    const post=check(data);
    if(!post)return;
    work=await fs.promises.mkdtemp(path.join(os.tmpdir(),'usa50-media-'));
-   const media=data.kind==='carousel'?await carousel(files,data,work):await reel(files[0],data,work);
+   const media=data.kind==='reel'?await reel(files[0],data,work):await photoPost(files,data,work);
    const bytes=media.items.reduce((n,item)=>n+fs.statSync(path.join(work,item.name)).size,0);
    if(!bytes||bytes>16*MB)reject('This post is too large. Try fewer photos or a shorter clip.');
    space(bytes);

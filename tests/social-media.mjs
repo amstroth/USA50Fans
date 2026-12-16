@@ -7,10 +7,10 @@ import {join} from 'node:path';
 import {tmpdir} from 'node:os';
 const root=mkdtempSync(join(tmpdir(),'usa50-social-'));
 const port=String(randomInt(20000,44000)),url='http://127.0.0.1:'+port;
-const secret=randomUUID(),adminSeed=randomUUID();
+const secret=randomUUID(),adminSeed=randomUUID(),idolSeed=randomUUID();
 let server;
 async function start(cap='200'){
- server=spawn(process.execPath,['server.js'],{env:{PATH:process.env.PATH,PORT:port,SESSION_SECRET:secret,DATA_DIR:root,SOCIAL_MEDIA_MB:cap,USA50_ADMIN_BOOTSTRAP_PASSWORD:adminSeed},stdio:['ignore','pipe','inherit']});
+ server=spawn(process.execPath,['server.js'],{env:{PATH:process.env.PATH,PORT:port,SESSION_SECRET:secret,DATA_DIR:root,SOCIAL_MEDIA_MB:cap,USA50_ADMIN_BOOTSTRAP_PASSWORD:adminSeed,USA50_IDOL_BOOTSTRAP_PASSWORD:idolSeed},stdio:['ignore','pipe','inherit']});
  await Promise.race([once(server.stdout,'data'),once(server,'exit').then(()=>{throw Error('Server unavailable');})]);
 }
 async function stop(){
@@ -43,7 +43,7 @@ try{
  const send=(data,status=201,who=a)=>call(who,'social/upload',data,status);
  await send(form('carousel',[photo]),401,null);
  await send(form('carousel',[]),400);
- await send(form('carousel',Array(11).fill(photo)),400);
+ await send(form('carousel',Array(13).fill(photo)),400);
  await send(form('carousel',[photo],{category:'fansite'}),403);
  await send(form('carousel',[photo,'bad']),400);
  await send(form('reel',[photo]),400);
@@ -98,5 +98,45 @@ try{
  await call(mod,'social/moderate',{postId:clip.id,action:'hide'});
  assert.equal((await getVideo()).status,404);
  assert.ok(!(await posts()).some(p=>p.media?.url===clip.media.url));
- console.log('Social uploads passed: carousel, Reel, media access, validation, ranges, trim, mute, quota, edits, restart, reposts, removal and moderation.');
+ const site=await register('Front row');
+ const grid=()=>form('grid',[photo,photo,photo],{layout:'mirror',focus:[17,48,95],alts:['Opening','Encore','Finale']});
+ const story=()=>form('blog',[photo,photo],{texts:[' #Maggie opens the show. ','The encore.'],caption:'Show report'});
+ for(const format of [grid,story])await send(format(),403,site);
+ const dozen=await send(form('carousel',Array(12).fill(photo)),201,site);
+ assert.equal((await posts()).find(p=>p.id===dozen.postId).media.images.length,12);
+ await call(site,'fansites/apply',{name:'Front row',camera:'Test camera and lens',portfolioUrl:'https://www.instagram.com/sample/',description:'Live music photography and performance reviews.'},201);
+ for(const format of [grid,story])await send(format(),403,site);
+ const {fansiteApplications:[application]}=await call(mod,'admin/overview',{});
+ const review=status=>call(mod,'admin/fansite-review',{id:application.id,status});
+ await review('approved');
+ await send(form('grid',[photo]),400,site);
+ await send(form('blog',[photo],{texts:[' ']}),400,site);
+ await send(form('blog',[photo,photo],{texts:['mismatched']}),400,site);
+ await send(form('blog',[photo],{texts:['x'.repeat(1501)]}),400,site);
+ const spread=await send(grid(),201,site),blog=await send(story(),201,site);
+ const get=async result=>(await posts()).find(p=>p.id===result.postId).media;
+ assert.deepEqual((await get(spread)).rows,['baa','caa']);
+ assert.equal((await get(spread)).images[1].focus,48);
+ assert.equal((await get(blog)).images[0].text,'#Maggie opens the show.');
+ assert.ok((await call(null,'bootstrap')).social.topHashtags.some(item=>item.tag==='#maggie'));
+ await call(site,'social/post-edit',{postId:spread.postId,caption:'Photos',layout:'rows',focus:[0,35,80]});
+ assert.equal((await get(spread)).layout,'rows');
+ assert.equal((await get(spread)).images[1].focus,35);
+ await call(site,'social/post-edit',{postId:blog.postId,texts:['wrong count']},400);
+ await call(site,'social/post-edit',{postId:blog.postId,texts:['Intro','Encore'],alts:['One','Two'],caption:'Today'});
+ assert.equal((await get(blog)).images[1].text,'Encore');
+ assert.equal((await get(blog)).images[1].alt,'Two');
+ const idolEmail='amstrotherusa50@gmail.com',idolPassword='Idol9-'+randomUUID();
+ const seeded=await call(null,'auth/login',{email:idolEmail,password:idolSeed});
+ await call(seeded,'account/change-password',{currentPassword:idolSeed,newPassword:idolPassword});
+ const idol=await call(null,'auth/login',{email:idolEmail,password:idolPassword});
+ await send(grid(),403,idol);
+ await send(story(),201,idol);
+ await review('rejected');
+ await send(grid(),403,site);
+ await call(site,'social/post-edit',{postId:blog.postId,caption:'Changed'},403);
+ await stop();await start();
+ assert.equal((await get(blog)).images[1].text,'Encore');
+ assert.equal((await get(spread)).layout,'rows');
+ console.log('Social uploads passed: Grid and Blog permissions, 12 photos, Reel, media access, validation, ranges, trim, mute, quota, edits, restart, reposts, removal and moderation.');
 }finally{await stop();rmSync(root,{recursive:true,force:true});}

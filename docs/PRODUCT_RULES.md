@@ -3,7 +3,7 @@
 ## Confirmed product direction
 
 - Free fan membership; additional paid features, including replies to Bubble-style idol messages.
-- Units NYC50 (Arielle, Jaylene, Kellie, Z) and LA50 (Michelle, Zoe, Miu). These names are used in UI; generated concept images are NOT actual approved member photos.
+- Units NYC50 (Arielle, Jaylene, Z) and LA50 (Michelle, Zoe, Miu, Maggie). These names are used in UI; generated concept images are NOT actual approved member photos.
 - Digital photocards classified R, SR, SSR, MR, UR, organized by member/unit/era and eventually by themed collection.
 - Only duplicate copies can be traded; each account must retain at least one copy of every unique card.
 - Completing an album unlocks the right to order a physical edition of the whole set.

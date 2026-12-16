@@ -3,8 +3,8 @@ import {createRequire} from 'node:module';
 const require=createRequire(import.meta.url);
 const crypto=require('node:crypto');
 const gacha=require('../gacha-rewards.js');
-const NYC=['arielle','jaylene','kellie','z'];
-const LA=['michelle','zoe','miu'];
+const NYC=['arielle','jaylene','z'];
+const LA=['michelle','zoe','miu','maggie'];
 assert.equal(gacha.PAID_ODDS.idolTicket,6,'Paid STARS draws must retain the published 6% idol ticket chance');
 assert.equal(gacha.FREE_ODDS.idolTicket,1);
 assert.deepEqual(gacha.ticketPoolForPack({member:'Miu',team:'LA50'}),['miu']);
@@ -13,6 +13,8 @@ assert.deepEqual(gacha.ticketPoolForPack({member:'NYC50',team:'NYC50'}),NYC);
 assert.deepEqual(gacha.ticketPoolForPack({member:'LA50',team:'LA50'}),LA);
 assert.equal(gacha.ticketPoolForPack({team:'USA50'}).length,7);
 assert.deepEqual(gacha.ticketPoolForPack(null),[]);
+assert.deepEqual(gacha.ticketPoolForPack({member:'Maggie',team:'LA50'}),['maggie']);
+assert.deepEqual(gacha.ticketPoolForPack({member:'Kellie',team:'NYC50'}),[]);
 function user(){return {state:{stars:2700,pullPoints:0,idolTickets:{},owned:{},merchCoupons:[]}};}
 const originalRandom=crypto.randomInt;
 try{

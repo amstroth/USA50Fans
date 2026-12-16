@@ -25,15 +25,7 @@ const TEN_PULL_COST = economy.TEN_PULL;
 const HARD_PITY = 30;
 const PHYSICAL_COOLDOWN = 90 * 24 * 60 * 60 * 1000;
 const ALBUM_ID = 'arielle-true-love';
-const members = [
-  { id: 'arielle', name: 'Arielle', team: 'NYC50', emoji: '🐰', color: '#b88ad7' },
-  { id: 'jaylene', name: 'Jaylene', team: 'NYC50', emoji: '🦄', color: '#f0a5cc' },
-  { id: 'kellie', name: 'Kellie', team: 'NYC50', emoji: '🍀', color: '#a2bfbd' },
-  { id: 'z', name: 'Z', team: 'NYC50', emoji: '🪼', color: '#b5a0dc' },
-  { id: 'michelle', name: 'Michelle', team: 'LA50', emoji: '✦', color: '#e0abaf' },
-  { id: 'zoe', name: 'Zoe', team: 'LA50', emoji: '♡', color: '#afbee7' },
-  { id: 'miu', name: 'Miu', team: 'LA50', emoji: '☆', color: '#b5b7d8' },
-];
+const {members}=require('./idol-roster.js');
 const cards = [
   ['tl-01','R','First Light'],['tl-02','R','Heart Check'],['tl-03','R','Studio Diary'],['tl-04','R','Blue Hour'],
   ['tl-05','R','Afterglow'],['tl-06','SR','Silver Ribbon'],['tl-07','SR','Secret Note'],['tl-08','SR','Side Stage'],

@@ -138,12 +138,16 @@ See [`docs/CODEX_NEXT_STEPS.md`](docs/CODEX_NEXT_STEPS.md). Preserve the current
 
 ## Social posts
 
-Open **Social → New Post** or `/react/#/community/new`. Signing in from that page returns the fan directly to the composer. Switching formats preserves the caption and selected files while the page is open. All four formats share the existing fan quota.
+Tap the purple **+** in the bottom navigation or open **Social → New Post** or `/react/#/community/new`. Signing in from that page returns the fan directly to the composer. Switching formats preserves the caption and selected files while the page is open. All formats count toward the existing fan quota. Quick hashtags use the active member list in `idol-roster.js`.
 
-- **Carousel** supports 1–10 photos. Arrange them, add alt text and select a shared crop. The first photo represents the post on the profile grid.
+- **Carousel** supports 1–12 photos. Arrange them, add alt text and select a shared crop. The first photo represents the post on the profile grid.
 - **External link** accepts Instagram or TikTok posts. A custom grid cover leaves the original embed in the feed.
-- **Reel** accepts one playable MP4, MOV or WebM up to 40 MB and five minutes long. Choose up to 60 seconds, a cover frame and whether to keep audio.
+- **Reel** accepts one playable MP4, MOV or WebM up to 40 MB and five minutes long. The preview uses the source aspect ratio. Drag the timeline handles to trim, slide the grip to move the selection, or use the step buttons for 0.1-second adjustments. Playback loops the selection, up to 60 seconds. Choose a cover frame and whether to keep audio.
 - **Text** accepts 1–650 characters.
+- **Grid** lets approved fansites arrange 2–12 photos into a single spread. Choose Mosaic, Mirror or Rows. Reframe individual photos and tap a published tile to see the original proportions.
+- **Blog** lets idols and approved fansites combine 1–12 photos with writing beneath them. Each section allows up to 1,500 characters, with 12,000 total. At least one section needs text. Anyone can read the stories under **Social → Blogs**.
+
+Grid and Blog publishing are checked on the server, including on edits and immediately before a processed upload is saved. The public feed and profiles use the same stored media. The composer preserves captions and photo order when switching formats. Only Blog includes section text.
 
 The Docker image includes FFmpeg and ffprobe. For local upload testing, install both with H.264 and AAC support. Run `npm run test:media` for upload and storage checks and `npm run test:ui` with Playwright Chromium for browser tests.
 

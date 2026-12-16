@@ -20,8 +20,8 @@ assert.match(html,/href="\/social-roles-v22\.css\?v=\d+"/);
 // Gacha ticket eligibility must come from the selected pack, not all idols.
 assert.deepEqual(ticketPoolForPack({member:'Arielle',team:'NYC50'}),['arielle']);
 assert.deepEqual(ticketPoolForPack({member:'Miu',team:'LA50'}),['miu']);
-assert.deepEqual(ticketPoolForPack({member:'NYC50',team:'NYC50'}),['arielle','jaylene','kellie','z']);
-assert.deepEqual(ticketPoolForPack({member:'LA50',team:'LA50'}),['michelle','zoe','miu']);
+assert.deepEqual(ticketPoolForPack({member:'NYC50',team:'NYC50'}),['arielle','jaylene','z']);
+assert.deepEqual(ticketPoolForPack({member:'LA50',team:'LA50'}),['michelle','zoe','miu','maggie']);
 assert.deepEqual(ticketPoolForPack({member:'Unknown',team:'Unknown'}),[]);
 assert.equal(Object.values(PAID_ODDS).reduce((a,b)=>a+b,0),100);
 assert.equal(Object.values(FREE_ODDS).reduce((a,b)=>a+b,0),100);

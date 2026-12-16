@@ -39,12 +39,12 @@ function Mailbox(){
   <div className="mail-list">{items.length?items.map(item=><button className={'mail-item '+(item.read?'read':'unread')} key={item.id} onClick={()=>openItem(item)}><span className="mail-symbol">{({'idol-heart':'♥','idol-reply':'💌','livestream-live':'●','fancall-won':'🎫','fancall-lost':'✉','fan-rank':'🏆','vip-tier':'✦'})[item.type]||'✧'}</span><span><strong>{item.text}</strong><small>{dateTime(item.createdAt)}</small></span>{!item.read&&<i className="unread-circle"/>}</button>):<div className="empty-mail">Your inbox is empty. Idol hearts, fancall results, replies and VIP milestones will appear here.</div>}</div>
  </div></div>;
 }
-const BOTTOM=['home','collection','messages','community','shop','profile'];
+const BOTTOM=['home','collection','messages','compose','community','shop','profile'];
 function AppShell(){
  const {counts}=useFans();
  const fanUpdates=counts.unread+counts.requests;
  const chatBadge=fanUpdates>0&&<b className="fan-notice" aria-label={fanUpdates+' new fan updates'}>{fanUpdates>99?'99+':fanUpdates}</b>;
- const {data,route,routeDetail,navigate,mailOpen,setMailOpen,loading,error,refresh,setError,setSelectedProfile}=useApp(),[menuOpen,setMenuOpen]=useState(false);
+ const {data,route,routeDetail,navigate,message,mailOpen,setMailOpen,loading,error,refresh,setError,setSelectedProfile}=useApp(),[menuOpen,setMenuOpen]=useState(false);
  const me=data?.me,mailCount=data?.mailbox?.unread||0,eventCount=data?.liveEvents?.newCount||0;
  const drawer=useRef(null),menuButton=useRef(null),mailButton=useRef(null);
  useEffect(()=>{
@@ -112,7 +112,12 @@ function AppShell(){
     {route==='home'?<HomePage/>:route==='collection'?<CollectionPage/>:route==='drops'?<DropsPage/>:route==='diary'?<DiaryPage/>:route==='shop'?<ShopPage/>:route==='community'?<SocialPage/>:route==='rankings'?<RankingsPage/>:route==='events'?<EventsPage/>:route==='live'?<LivePage/>:route==='profile'?<ProfilePage/>:route==='idols'?<MeetIdolsPage/>:route==='vip'?<VIPPage/>:route==='messages'?<MessagesPage/>:<LegacyPage route={route}/>}
    </div>
   </div>
-  <nav inert={menuOpen||mailOpen} className="react-bottom-nav" aria-label="Bottom navigation">{BOTTOM.map(id=>{const entry=NAV.find(x=>x.id===id);return <button key={id} className={route===id?'active':''} onClick={()=>switchTo(id)} aria-current={route===id?'page':undefined}><Icon name={entry.icon} size={21}/><small>{entry.name}</small>{id==='messages'&&chatBadge}</button>;})}</nav>
+  <nav inert={menuOpen||mailOpen} className="react-bottom-nav" aria-label="Bottom navigation">{BOTTOM.map(id=>{
+   if(id==='compose')return <button key={id} className="nav-create" aria-label="Create post" title="New post" onClick={()=>{
+    message('');navigate('community','new');
+    window.history.replaceState({...window.history.state,fromPlus:true},'');
+   }}><span><Icon name="plus" size={27}/></span></button>;
+   const entry=NAV.find(x=>x.id===id);return <button key={id} className={route===id?'active':''} onClick={()=>switchTo(id)} aria-current={route===id?'page':undefined}><Icon name={entry.icon} size={21}/><small>{entry.name}</small>{id==='messages'&&chatBadge}</button>;})}</nav>
   {menuOpen&&<div className="menu-scrim" onClick={()=>setMenuOpen(false)} role="presentation"/>}
   {mailOpen&&<Mailbox/>}
  </div>;

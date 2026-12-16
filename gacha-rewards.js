@@ -2,17 +2,20 @@
 /* Shared demo-only gacha reward tables. Each draw is ONE reward, not a card plus extra rewards.
    Idol tickets are collectible counters only and never improve free fancall lottery odds. */
 const crypto=require('node:crypto');
-const IDOLS=[['arielle','Arielle'],['jaylene','Jaylene'],['kellie','Kellie'],['z','Z'],['michelle','Michelle'],['zoe','Zoe'],['miu','Miu']];
+const {members}=require('./idol-roster.js');
+const IDOLS=members.map(m=>[m.id,m.name]);
 const PAID_ODDS=Object.freeze({card:65,pullPoints:26,idolTicket:6,merchCoupon:3});
 const FREE_ODDS=Object.freeze({card:60,pullPoints:39,idolTicket:1,merchCoupon:0});
-const NYC50=['arielle','jaylene','kellie','z'];
-const LA50=['michelle','zoe','miu'];
+const teamIds=team=>members.filter(m=>m.team===team).map(m=>m.id);
+const NYC50=teamIds('NYC50');
+const LA50=teamIds('LA50');
 const ALL_IDOLS=IDOLS.map(x=>x[0]);
 function ticketPoolForPack(pack){
  if(!pack||typeof pack!=='object')return [];
  const member=String(pack.member||'').trim().toLowerCase();
  const solo=IDOLS.find(([id,name])=>id===member||name.toLowerCase()===member);
  if(solo)return [solo[0]];
+ if(member==='kellie')return []; // An archived solo pack must not grant tickets for a different idol.
  const group=[pack.subgroup,pack.team,pack.member,pack.title].map(x=>String(x||'').toLowerCase());
  if(group.some(x=>/nyc\s*50/.test(x)))return NYC50.slice();
  if(group.some(x=>/la\s*50/.test(x)))return LA50.slice();

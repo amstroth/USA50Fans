@@ -36,3 +36,14 @@ The suite builds React, starts a local server with a temporary data directory an
 blocks external requests. It covers both mobile headers, fan messaging, diaries,
 official posts, the Social feed and pack selection. Check real social embeds and
 iOS safe areas on a device separately.
+
+## Social composer
+
+- Use the purple plus on a phone. Verify seven equally spaced slots, back navigation and a full-screen editor.
+- Check all active idol hashtags, including #Maggie, and verify #Z excludes #Zoe. Verify Maggie is under LA50 and Kellie is absent from NYC50.
+- Select 12 photos, reorder, add alt text and publish a carousel. Verify 13 are rejected.
+- Check portrait and landscape Reel previews. Drag both handles, move a 60-second selection in a longer clip, trim one tenth of a second, preview the loop and select a cover.
+- Tap Grid and Blog as a fan. Dismiss each access popup and verify the draft remains. Confirm a pending application grants neither format.
+- As an approved fansite, preview all Grid layouts. Reframe a tile and verify it in the feed and on the profile. Tap a tile to read the uncropped photo.
+- Verify an idol can publish a Blog while Grid remains locked. Reorder photo sections with their text, then edit a paragraph and find the post from the public Blogs tab.
+- Run `npm run test:media` to exercise server authorization, storage limits, persistence and upload processing.

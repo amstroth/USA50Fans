@@ -1,5 +1,13 @@
 import assert from 'node:assert/strict';
-import {browseFeed,initialFeed,PAGE_SIZE,profilePosts,profileTabs} from '../frontend/src/social-browsing.mjs';
+import {browseFeed,initialFeed,PAGE_SIZE,profilePosts,profileTabs,suggestedTags} from '../frontend/src/social-browsing.mjs';
+
+const story={id:1,media:{kind:'blog',images:[{text:'Opening with #Zoe'},{text:'Encore #Maggie'}]}};
+const updates={posts:[story,{id:2,caption:'#Z'},{id:3,caption:'#ZFan'}]};
+assert.deepEqual(browseFeed(updates,{...initialFeed,tab:'blogs'}).posts,[story]);
+assert.equal(browseFeed(updates,{...initialFeed,query:'#Z'}).total,1);
+assert.equal(browseFeed(updates,{...initialFeed,query:'encore'}).total,1);
+assert.deepEqual(profilePosts(updates,{id:'m',handle:'Maggie'},null,'hashtag'),[story]);
+assert.deepEqual(suggestedTags([{name:'Z'},{name:'Zoe'}],[{tag:'#zoe'}]),['#USA50','#NYC50','#LA50','#Z','#Zoe']);
 
 const fan={id:'fan',handle:'Edits'};
 const creator={id:'creator',handle:'London50'};

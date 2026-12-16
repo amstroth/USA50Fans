@@ -6,7 +6,7 @@ module.exports = function makeRoles({db,save,id,hashPass,checkPass,userFrom,admi
   db.messagingBans ||= {};
   // All fan accounts have their own inbox state. Neither read receipts nor
   // pinned conversations are shared with idols or other fans.
-  const allowedIdols=new Set(['arielle','jaylene','kellie','z','michelle','zoe','miu']);
+  const allowedIdols=new Set(require('./idol-roster.js').idolIds);
   function inboxPrefs(user){
     user.state||={};
     user.state.messageReadMarks||={};
@@ -28,7 +28,7 @@ module.exports = function makeRoles({db,save,id,hashPass,checkPass,userFrom,admi
     }
     if(user&&user.role!=='idol'&&user.role!=='admin'){
       for(const reply of db.fanReplies){
-        if(reply.fanId!==user.id||!reply.idolResponse?.createdAt)continue;
+        if(!allowedIdols.has(reply.idolId)||reply.fanId!==user.id||!reply.idolResponse?.createdAt)continue;
         if(Date.parse(reply.idolResponse.createdAt)>Date.parse(seen[reply.idolId]||0))
           counts[reply.idolId]=(counts[reply.idolId]||0)+1;
       }
@@ -74,7 +74,7 @@ module.exports = function makeRoles({db,save,id,hashPass,checkPass,userFrom,admi
     const prefs=user && role==='fan'?inboxPrefs(user):null;
     return {posts,idolReplies:db.idolReplies.filter(r=>db.idolPosts.some(p=>p.id===r.postId)),
       replies:replies.map(r=>({...r})),banned:Boolean(user && db.messagingBans[user.id]),
-      role,pinnedIds:prefs?[...prefs.messagePinned]:[],unreadCounts:unreadCounts(user)};
+      role,pinnedIds:prefs?prefs.messagePinned.filter(id=>allowedIdols.has(id)):[],unreadCounts:unreadCounts(user)};
   }
   function isMod(user){return user?.role==="admin";}
   function requiresReset(user,res){
@@ -107,10 +107,10 @@ module.exports = function makeRoles({db,save,id,hashPass,checkPass,userFrom,admi
       const current=ids.indexOf(idolId);
       if(current>=0)ids.splice(current,1);
       else {
-        if(ids.length>=7)return fail(res,400,"You can pin at most seven idols."),true;
+        if(ids.filter(id=>allowedIdols.has(id)).length>=allowedIdols.size)return fail(res,400,"You can pin at most seven idols."),true;
         ids.unshift(idolId);
       }
-      save();return json(res,200,{ok:true,idolId,pinned:current<0,pinnedIds:[...ids]}),true;
+      save();return json(res,200,{ok:true,idolId,pinned:current<0,pinnedIds:ids.filter(id=>allowedIdols.has(id))}),true;
     }
     if(endpoint==="/api/idol/post"){
       if(u.role!=="idol")return fail(res,403,"Idol-only action."),true;

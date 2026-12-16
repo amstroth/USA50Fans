@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package.json ./
 COPY vite.config.mjs ./
 COPY frontend ./frontend
+COPY social-formats.mjs ./
 COPY social-links.mjs ./
 COPY server.js ./server.js
 COPY tests/react-experiences.mjs ./tests/react-experiences.mjs
@@ -17,6 +18,8 @@ WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund
 COPY server.js ./
+COPY idol-roster.js ./
+COPY social-formats.mjs ./
 COPY fancall-lottery.js ./
 COPY economy-pricing.js ./
 COPY gacha-rewards.js ./
