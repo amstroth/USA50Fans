@@ -7,6 +7,9 @@ import {Avatar,Badge,Empty,Icon,SectionTitle,VerifiedStar,rankTone} from './ui';
 import {api,dateLabel,safeUrl} from './api';
 import {browseFeed,initialFeed,PAGE_SIZE} from './social-browsing.mjs';
 import {isFan} from './fan-state';
+import {sourceUrl} from '../../social-links.mjs';
+import {PhotoEditor,ReelEditor,PostMedia,useMediaDraft} from './post-media';
+import {preparePhoto,PROFILE_IMAGE_ACCEPT} from './photo-crop';
 async function bannerImage(file){
  if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>15_000_000)throw Error('Choose a JPG, PNG or WebP image under 15 MB.');
  const input=URL.createObjectURL(file);
@@ -226,7 +229,7 @@ export function PostCard({post,author,onOpenProfile}){
    if(action==='heart')message(result.alreadyHearted?'You already hearted this post.':'Idol heart sent! +150 Fan XP awarded.');
   }catch(err){if(err.message===FAN_POST_LIMIT_MESSAGE)setLimitOpen(true);else message(err.message);}finally{setBusy('');}
  }
- return <article className={'social-entry'+(post.embedKind==='text'?' text-entry':'')}>
+ return <article id={onOpenProfile?undefined:'post-'+post.id} className={'social-entry'+(post.embedKind==='text'?' text-entry':'')}>
   <header className="post-author">
    <Avatar profile={author} size="sm"/>
    <div><button className="user-handle" onClick={()=>{onOpenProfile?.();navigate('profile');setSelectedProfile(post.authorId);}}>@{author?.handle||'fan'} <VerifiedStar profile={author}/></button>
@@ -234,7 +237,8 @@ export function PostCard({post,author,onOpenProfile}){
    {author?.rank&&<button className={'social-rank-link rank-tone-'+rankTone(author.rank)} onClick={()=>navigate('rankings')} title="View Fan Rankings"><Badge tone="pink">#{author.rank} Fan <Icon name="chevron" size={12}/></Badge></button>}
   </header>
   {post.repostOf&&<div className="repost-line">↻ Reposted from @{post.repostAuthor}</div>}
-  {post.url&&<Media post={post} key={post.url}/>}<p className="post-caption" dir="auto">{post.caption}</p>
+  {post.media?<PostMedia media={post.media}/>:post.url&&<Media post={post} key={post.url}/>}
+  {post.caption&&<p className="post-caption" dir="auto">{post.caption}</p>}
   <footer className="post-footer">
    <div className="post-actions">
     <button disabled={own||Boolean(busy)} aria-label={'Upvote · '+(post.upvotes||0)} aria-pressed={post.myVote===1} className={post.myVote===1?'selected':''} onClick={()=>interact('up','/api/social/vote',{postId:post.id,vote:1})}>▲ {post.upvotes||0}</button>
@@ -247,7 +251,7 @@ export function PostCard({post,author,onOpenProfile}){
    {post.heartedBy?.length>0&&<p className="hearted-label">♥ Hearted by {post.heartedBy.map(x=>x.name).join(post.heartedBy.length===2?' and ':', ')}</p>}
    <div className="post-links">
     {safeUrl(post.url)&&<a href={safeUrl(post.url)} target="_blank" rel="noopener noreferrer">Open original <Icon name="external" size={13}/></a>}
-    {(own||me?.role==='admin')&&<button className="quiet-button" onClick={()=>setEditPost(true)} aria-label={post.embedKind==='text'?'Edit text post':'Edit Social post and profile-grid thumbnail'}><Icon name="settings" size={13}/> Edit post</button>}
+    {(own||me?.role==='admin')&&<button className="quiet-button" onClick={()=>setEditPost(true)} aria-label={post.media?'Edit '+post.media.kind:post.embedKind==='text'?'Edit text post':'Edit Social post and profile-grid thumbnail'}><Icon name="settings" size={13}/> Edit post</button>}
     {!own&&<button className="quiet-button" onClick={()=>{const reason=window.prompt('Reason for reporting this post (optional):');if(reason===null)return;interact('report','/api/social/report',{postId:post.id,reason});}}>Report</button>}
    </div>
   </footer>
@@ -256,56 +260,91 @@ export function PostCard({post,author,onOpenProfile}){
   {limitOpen&&<DailyPostLimitPopup onClose={()=>setLimitOpen(false)}/>}
  </article>;
 }
-async function gridCoverData(file){
- if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>15_000_000)throw Error('Choose a JPG, PNG or WebP photo under 15 MB.');
- const url=URL.createObjectURL(file);
- try{
-  const img=new Image();img.src=url;
-  await new Promise((yes,no)=>{img.onload=yes;img.onerror=()=>no(Error('Unable to read this photo.'));});
-  let max=1200,quality=.82;
-  for(let i=0;i<10;i++){
-   const ratio=Math.min(1,max/Math.max(img.naturalWidth,img.naturalHeight)),cv=document.createElement('canvas');
-   cv.width=Math.max(1,Math.round(img.naturalWidth*ratio));cv.height=Math.max(1,Math.round(img.naturalHeight*ratio));
-   cv.getContext('2d').drawImage(img,0,0,cv.width,cv.height);
-   const encoded=cv.toDataURL('image/jpeg',quality);
-   if(encoded.length<1_500_000)return encoded;
-   if(i%2===0)quality=Math.max(.43,quality-.12);else max=Math.max(440,Math.round(max*.82));
-  }
-  throw Error('Image is too large to use. Choose a smaller image.');
- }finally{URL.revokeObjectURL(url);}
+const formats=[['carousel','Carousel','photos'],['link','External link','chain'],['reel','Reel','film'],['text','Text','type']];
+function LinkOptions({url,setUrl,source,preview,pickCover,clearCover}){
+ const [expanded,setExpanded]=useState(false);
+ return <section className="external-options">
+  <p className="social-post-ownership-warning" id="social-post-ownership-warning">Please only add posts you've created here. If you're found to be in violation of this you may be banned from posting :(</p>
+  <label className="studio-field">Instagram or TikTok post link
+   <input type="url" aria-describedby="social-post-ownership-warning" value={url} required inputMode="url"
+    onChange={e=>{setUrl(e.target.value);setExpanded(false);}} placeholder="Paste a public post link"
+    onPaste={e=>{const link=e.clipboardData.getData('text').match(/https:\/\/[^\s<>"']+/i)?.[0]?.replace(/[),.;]+$/,'');
+     if(link&&sourceUrl(link)){e.preventDefault();setUrl(link);setExpanded(false);}}}/>
+  </label>
+  {url.trim()&&!source&&<p className="studio-problem">Use a public Instagram post or Reel, or a TikTok post or share link.</p>}
+  {source&&<div className="external-preview">
+   <div><Icon name="chain" size={18}/><strong>{source.platform}</strong>
+    {source.embedId?<button type="button" onClick={()=>setExpanded(!expanded)} aria-expanded={expanded}>{expanded?'Hide preview':'Preview post'}</button>:
+     <a href={source.url} target="_blank" rel="noopener noreferrer">View original <Icon name="external" size={14}/></a>}
+   </div>
+   {expanded&&source.embedId&&<Media post={source} key={source.url}/>}
+  </div>}
+  <div className="link-cover">
+   {preview?<img src={preview} alt="Profile grid cover"/>:<span><Icon name="photos" size={23}/></span>}
+   <div><strong>Profile cover</strong><small>Optional · Only on your grid</small>
+    <label>{preview?'Change cover':'Choose cover'}<input type="file" className="visually-hidden" accept={PROFILE_IMAGE_ACCEPT} onChange={pickCover}/></label>
+    {preview&&<button type="button" onClick={clearCover}>Use original embed preview</button>}
+   </div>
+  </div>
+ </section>;
 }
+
 export function Compose({close,post=null,onPublished}){
- const {data,run,message}=useApp(),editing=!!post;
- const [linked,setLinked]=useState(Boolean(post?.url)),[error,setError]=useState('');
+ const {data,run,message,refresh}=useApp(),editing=!!post;
+ const [kind,setKind]=useState(post?.media?.kind||(post?.url?'link':'text'));
  const [caption,setCaption]=useState(post?.caption||''),[url,setUrl]=useState(post?.url||''),[category,setCategory]=useState(post?.category||'fan');
- const [cover,setCover]=useState(null),[thumbnailMode,setThumbnailMode]=useState(post?.hasCustomThumbnail?'custom':'auto'),[uploading,setUploading]=useState(false),[busy,setBusy]=useState(false),[confirmDelete,setConfirmDelete]=useState(false),[deleting,setDeleting]=useState(false),[limitOpen,setLimitOpen]=useState(false);
- // Consume Escape before the profile feed so only the top dialog closes.
+ const [cover,setCover]=useState(post?.hasCustomThumbnail?post.thumbnailUrl:null);
+ const [busy,setBusy]=useState(''),[error,setError]=useState(''),[limitOpen,setLimitOpen]=useState(false);
+ const [confirmDelete,setConfirmDelete]=useState(false),[deleting,setDeleting]=useState(false);
+ const input=useRef(null),problem=useRef(null);
+ const draft=useMediaDraft(post?.media);
+ const {photos,clip}=draft,linked=kind==='link',source=linked&&sourceUrl(url),native=kind==='carousel'||kind==='reel';
+ const author=editing?data.social.profiles?.[post.authorId]:data.social.myProfile;
+ const minimum=linked?6:kind==='text'?1:0;
+ const ready=!busy&&caption.trim().length>=minimum&&(!linked||source)&&(!native||editing||(kind==='carousel'?photos.length>0:clip?.end>0));
+ const dirty=caption!==(post?.caption||'')||url!==(post?.url||'')||category!==(post?.category||'fan')||
+  cover!==(post?.hasCustomThumbnail?post.thumbnailUrl:null)||(!editing&&(photos.length||clip))||
+  (editing&&photos.some((item,i)=>item.alt!==post.media?.images?.[i]?.alt));
+ function cancel(){
+  if(!busy&&!deleting&&(!dirty||window.confirm('Discard your changes?')))close();
+ }
  useEffect(()=>{
-  const escape=e=>{
+  function escape(e){
    if(e.key!=='Escape'||e.defaultPrevented)return;
    e.preventDefault();
    if(confirmDelete){if(!deleting)setConfirmDelete(false);return;}
-   close();
-  };
+   cancel();
+  }
+  function warn(e){if(dirty||busy){e.preventDefault();e.returnValue='';}}
   document.addEventListener('keydown',escape);
-  return ()=>document.removeEventListener('keydown',escape);
- },[close,confirmDelete,deleting]);
+  window.addEventListener('beforeunload',warn);
+  return ()=>{document.removeEventListener('keydown',escape);window.removeEventListener('beforeunload',warn);};
+ });
+ useEffect(()=>{if(error)problem.current?.scrollIntoView({block:'nearest'});},[error]);
  async function pickCover(e){
   const file=e.target.files?.[0];e.target.value='';if(!file)return;
-  setUploading(true);
-  try{setCover(await gridCoverData(file));setThumbnailMode('custom');}catch(err){message(err.message);}
-  finally{setUploading(false);}
+  setError('');setBusy('Preparing cover…');
+  try{setCover(await preparePhoto(file,{maxSide:1200,maxChars:1500000}));}
+  catch(err){setError(err.message);}finally{setBusy('');}
  }
  async function submit(e){
-  e.preventDefault();if(busy)return;setBusy(true);setError('');
+  e.preventDefault();if(!ready)return;
+  setBusy(!editing&&native?(kind==='reel'?'Processing Reel…':'Uploading photos…'):'Saving…');setError('');
   try{
-   const payload={caption,url:linked?url.trim():null,category,...(editing?{postId:post.id}:{}),
-    ...(linked&&thumbnailMode==='custom'&&cover?{thumbnailDataUrl:cover}:thumbnailMode==='auto'&&editing&&post?.hasCustomThumbnail?{clearThumbnail:true}:{})};
-   const result=await run(editing?'/api/social/post-edit':'/api/social/post',payload);
-   if(!editing)onPublished?.();
-   message(editing?'Post updated ♡':'Post published. +'+result.fanXPAwarded+' Fan XP');
+   const payload={caption,category,url:linked?url.trim():null,...(editing?{postId:post.id}:{}),
+    ...(linked&&cover?.startsWith('data:')?{thumbnailDataUrl:cover}:post?.hasCustomThumbnail&&!cover?{clearThumbnail:true}:{}),
+    ...(editing&&kind==='carousel'&&!post.repostOf?{alts:photos.map(p=>p.alt)}:{})};
+   const files=!editing&&native;
+   const body=files?await draft.upload(kind,{caption,category}):payload;
+   const result=await api(editing?'/api/social/post-edit':files?'/api/social/upload':'/api/social/post',{method:'POST',body});
+   // A successful publication must not be retried if only reloading the feed fails.
+   let refreshed=true;
+   try{await refresh();}catch{refreshed=false;}
+   if(!editing)onPublished?.(result.postId,category);
+   message(!refreshed?'Saved. Refresh Social to see your post.':editing?'Post updated ♡':'Post published. +'+result.fanXPAwarded+' Fan XP');
    close();
-  }catch(err){if(err.message===FAN_POST_LIMIT_MESSAGE)setLimitOpen(true);else setError(err.message);}finally{setBusy(false);}
+  }catch(err){if(err.message===FAN_POST_LIMIT_MESSAGE)setLimitOpen(true);else setError(err.message);}
+  finally{setBusy('');}
  }
  async function deletePost(){
   if(!editing||!confirmDelete||deleting)return;
@@ -316,42 +355,63 @@ export function Compose({close,post=null,onPublished}){
    setConfirmDelete(false);close();
   }catch(err){message(err.message);setDeleting(false);}
  }
- const preview=thumbnailMode==='custom'?(cover||post?.thumbnailUrl):!post?.hasCustomThumbnail?post?.thumbnailUrl:null;
- return createPortal(<div className={'react-modal-cover social-compose-cover-overlay'+(!editing?' social-compose-fullscreen-overlay':'')} role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)close();}}>
-  <div role="dialog" aria-modal="true" aria-label={editing?'Edit Social post':'Share Social post'} className={'react-modal social-compose-modal'+(!editing?' social-compose-fullscreen':'')}>
-   <header><h2>{editing?'Edit post':'New post'}</h2><button type="button" aria-label="Close post editor" onClick={close}><Icon name="x"/></button></header>
-   <form className="react-form" onSubmit={submit}>
-    <div className="post-type" role="group" aria-label="Post type">
-     <button type="button" aria-pressed={!linked} onClick={()=>{setLinked(false);setError('');}}><Icon name="messages" size={17}/>Text</button>
-     <button type="button" aria-pressed={linked} onClick={()=>{setLinked(true);setError('');}}><Icon name="external" size={17}/>Instagram or TikTok</button>
+ function addTag(tag){
+  const sep=caption&&!/\s$/.test(caption)?' ':'';
+  const next=caption+sep+tag;
+  if(next.length>650)return;
+  setCaption(next);input.current?.focus();
+  requestAnimationFrame(()=>input.current?.setSelectionRange(next.length,next.length));
+ }
+ const tags=['#USA50','#NYC50','#LA50'];
+ for(const {tag} of data.social.topHashtags||[]){
+  if(tags.length===6)break;
+  if(tag.length<=20&&!tags.some(t=>t.toLowerCase()===tag.toLowerCase()))tags.push(tag);
+ }
+ const sheet=<div className="post-studio" role={editing?'dialog':undefined} aria-modal={editing?'true':undefined} aria-label={editing?'Edit Social post':undefined}>
+  <form onSubmit={submit}>
+   <header className="studio-top"><div>
+    <button type="button" aria-label="Close post editor" onClick={cancel} disabled={!!busy||deleting}><Icon name="back"/><span>Cancel</span></button>
+    <h1>{editing?'Edit post':'New post'}</h1>
+    <button className="studio-publish" type="submit" aria-label={editing?'Save changes':'Publish post'} disabled={!ready}>{busy?'…':editing?'Save':'Post'}</button>
+   </div></header>
+   <fieldset disabled={!!busy||deleting} className="studio-body">
+    {!post?.media&&<div role="group" aria-label="Post type" className="format-picker">
+     {formats.filter(([key])=>!editing||['text','link'].includes(key)).map(([key,label,icon])=>
+      <button type="button" key={key} aria-pressed={kind===key} onClick={()=>{setKind(key);setError('');}}>
+       <Icon name={icon} size={23}/>{label}
+      </button>)}
+    </div>}
+    <div className="studio-byline">
+     <Avatar profile={author} size="sm"/><div><strong>@{author?.handle||'fan'} <VerifiedStar profile={author}/></strong>
+     <small><Icon name="globe" size={13}/>Public · {category==='fansite'?'Fansites':'Fan community'}</small></div>
+     {author?.fansite&&<select aria-label="Publish to" value={category} onChange={e=>setCategory(e.target.value)}><option value="fan">Community</option><option value="fansite">Fansites</option></select>}
     </div>
-    <div className="write-post">
-     <div className="write-as"><Avatar profile={post?data.social.profiles?.[post.authorId]:data.social.myProfile} size="sm"/><strong>@{(post?data.social.profiles?.[post.authorId]:data.social.myProfile)?.handle||'fan'}</strong><small>{caption.length} / 650</small></div>
-     <textarea aria-label={linked?'Caption':'Post text'} dir="auto" value={caption} minLength={linked?6:1} maxLength={650} required placeholder={linked?'Write a caption for your post…':'What’s on your mind?'} onChange={e=>setCaption(e.target.value)}/>
-    </div>
-    {linked&&<>
-    <p className="social-post-ownership-warning" id="social-post-ownership-warning">Please only add posts you've created here. If you're found to be in violation of this you may be banned from posting :(</p>
-    <label>Instagram or TikTok post link<input type="url" aria-describedby="social-post-ownership-warning" required value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://www.instagram.com/reel/..."/></label>
-    <div className="social-compose-cover">
-     <strong>Profile-grid thumbnail <span>optional</span></strong>
-     <p>Choose a photo from your camera roll for the square on your profile grid. Your post in Social will continue to display the original Instagram or TikTok embed.</p>
-     <div className="social-compose-cover-row">
-      <div className="social-compose-cover-preview">{preview?<img src={preview} alt="Thumbnail preview"/>:<span>◎<small>Embedded preview</small></span>}</div>
-      <div className="social-compose-cover-controls">
-       <label className="action secondary">Choose thumbnail<input type="file" accept="image/png,image/jpeg,image/webp" onChange={pickCover} disabled={uploading||busy}/></label>
-       {thumbnailMode==='custom'&&<button type="button" className="text-link social-remove-cover" onClick={()=>{setCover(null);setThumbnailMode('auto');}}>Remove uploaded thumbnail · Use original embed preview</button>}
-       <small>{uploading?'Preparing photo…':thumbnailMode==='auto'?'The original embedded player and its profile-grid square stay visible.':'The custom image appears in the profile grid only.'}</small>
+    {error&&<p ref={problem} role="alert" className="studio-problem">{error}</p>}
+    {busy&&<p className="studio-busy" role="status">{busy}</p>}
+    <div className={'studio-layout format-'+kind+(native||linked?' with-media':'')}>
+     {native&&<div className="studio-asset">
+      {editing&&(kind==='reel'||post.repostOf)?<PostMedia media={post.media}/>:
+       kind==='carousel'?<PhotoEditor draft={draft} busy={!!busy} setBusy={setBusy} setError={setError} editing={editing}/>:
+        <ReelEditor draft={draft} busy={!!busy} setError={setError}/>}
+     </div>}
+     {linked&&<LinkOptions url={url} setUrl={setUrl} source={source} preview={cover} pickCover={pickCover} clearCover={()=>setCover(null)}/>}
+     <div className="studio-copy">
+      {kind!=='text'&&<label htmlFor="studio-caption">Caption <small>{linked?'At least 6 characters':'Optional'}</small></label>}
+      <textarea id="studio-caption" aria-label={kind==='text'?'Post text':'Caption'} dir="auto" ref={input} value={caption} rows={kind==='text'?5:3}
+       minLength={minimum} maxLength={650} required={minimum>0} placeholder={kind==='text'?'What’s on your mind?':'Write a caption…'}
+       onChange={e=>setCaption(e.target.value)} onKeyDown={e=>{if(e.key==='Enter'&&(e.metaKey||e.ctrlKey)&&ready){e.preventDefault();e.currentTarget.form.requestSubmit();}}}/>
+      <div className="caption-tools">
+       <button type="button" onClick={()=>addTag('#')} disabled={caption.length>648}><Icon name="hash" size={18}/>Hashtag</button>
+       <span className={caption.length>600?'near-limit':''}>{caption.length} / 650</span>
       </div>
+      <div className="quick-tags" role="group" aria-label="Suggested hashtags">{tags.map(tag=><button type="button" key={tag}
+       disabled={caption.length+tag.length+(caption&&!/\s$/.test(caption)?1:0)>650} onClick={()=>addTag(tag)}>{tag}</button>)}</div>
+      {native&&!editing&&<p className="upload-guidance">Only share {kind==='reel'?'video and audio':'photos'} you have permission to post.</p>}
      </div>
     </div>
-    </>}
-    {(data.social.myProfile?.fansite||post?.category==='fansite')&&<label>Publish to<select value={category} onChange={e=>setCategory(e.target.value)}><option value="fan">Fan community</option><option value="fansite">Fansites</option></select></label>}
-    <p className="post-audience"><Icon name="community" size={16}/>Public · {category==='fansite'?'Fansites':'Fan community'}</p>
-    {error&&<p role="alert">{error}</p>}
-    <button className="action primary full" disabled={busy||uploading||caption.trim().length<(linked?6:1)||(linked&&!url.trim())}>{busy?'Saving…':editing?'Save changes':'Publish post'}</button>
-   </form>
-   {editing&&<button className="social-delete-post-button" type="button" onClick={()=>setConfirmDelete(true)} disabled={busy||deleting}>Delete post permanently</button>}
-  </div>
+    {editing&&<button className="social-delete-post-button" type="button" onClick={()=>setConfirmDelete(true)}>Delete post permanently</button>}
+   </fieldset>
+  </form>
   {confirmDelete&&<div className="social-delete-confirm-backdrop" role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget&&!deleting)setConfirmDelete(false);}}>
    <section className="social-delete-confirm-dialog" role="alertdialog" aria-modal="true" aria-labelledby="delete-post-title" aria-describedby="delete-post-explanation">
     <div className="social-delete-warning-icon" aria-hidden="true"><Icon name="alert-triangle" size={25}/></div>
@@ -364,7 +424,8 @@ export function Compose({close,post=null,onPublished}){
    </section>
   </div>}
   {limitOpen&&<DailyPostLimitPopup onClose={()=>setLimitOpen(false)}/>}
- </div>,document.body);
+ </div>;
+ return editing?createPortal(<div className="react-modal-cover social-compose-cover-overlay">{sheet}</div>,document.body):sheet;
 }
 function EmptyFeed({tab,query,onReset}){
  const {data,navigate}=useApp();
@@ -373,14 +434,32 @@ function EmptyFeed({tab,query,onReset}){
  if(query.trim())return <Empty title="No matching posts" detail="Try a different hashtag or username." action={reset}/>;
  if(tab==='following')return <Empty title="No recent posts from people you follow" detail="Tap a username in the feed to follow a creator." action={reset}/>;
  if(tab==='fansites')return <Empty title="No recent fansite posts" action={reset}/>;
- return <Empty title="No posts yet" detail="Start a conversation with a text post or share your latest edit."/>;
+ return <Empty title="No posts yet" detail="Share a thought, photo carousel, Reel or link."/>;
 }
 
 export function SocialPage(){
- const {data,navigate}=useApp(),[feed,setFeed]=useState(initialFeed),[compose,setCompose]=useState(false);
+ const {data,navigate,routeDetail,message}=useApp(),[feed,setFeed]=useState(initialFeed);
+ const back=useRef(null),published=useRef(null);
  const social=data?.social||{};
  const {tab,query}=feed;
  const {posts,total}=useMemo(()=>browseFeed(social,feed),[social,feed]);
+ useEffect(()=>{
+  if(routeDetail==='new')return;
+  if(published.current){
+   const postId=published.current;published.current=null;
+   requestAnimationFrame(()=>document.getElementById('post-'+postId)?.scrollIntoView({block:'start'}));
+  }else if(back.current!=null){
+   const y=back.current;requestAnimationFrame(()=>window.scrollTo({top:y,behavior:'instant'}));
+  }
+  back.current=null;
+ },[routeDetail]);
+ function closeComposer(){
+  if(back.current!=null)window.history.back();
+  else window.location.replace('#/community');
+ }
+ if(routeDetail==='new'&&data.me)return <Compose close={closeComposer} onPublished={(id,category)=>{
+  published.current=id;setFeed({...initialFeed,tab:category==='fansite'?'fansites':'recent'});
+ }}/>;
  function setQuery(query){setFeed({...initialFeed,tab,query});}
  function setTab(tab){setFeed({...initialFeed,tab,query});}
  return <main className="view social-page">
@@ -388,7 +467,7 @@ export function SocialPage(){
   <OfficialAndDiary/>
   <div className="social-feed-heading"><h2>Fan posts</h2>
    {isFan(data.me)&&<button className="text-link find-fans-link" onClick={()=>navigate('messages','friends')}><Icon name="community" size={16}/>Find fans</button>}
-   <button className="action primary" onClick={()=>data?.me?setCompose(true):navigate('profile')}><Icon name="plus" size={17}/> New Post</button>
+   <button className="action primary" onClick={()=>{back.current=window.scrollY;message('');navigate('community','new');}}><Icon name="plus" size={17}/> New Post</button>
   </div>
   <div className="social-search"><Icon name="community"/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search hashtags or usernames" aria-label="Search Social posts"/>{query&&<button onClick={()=>setQuery('')} aria-label="Clear search"><Icon name="x" size={16}/></button>}</div>
   {social.topHashtags?.length>0&&<div className="tag-strip"><small>Top hashtags</small>
@@ -405,6 +484,5 @@ export function SocialPage(){
    {!total&&<EmptyFeed tab={tab} query={query} onReset={()=>setFeed(initialFeed)}/>}
    {posts.length<total&&<button className="action secondary social-more" onClick={()=>setFeed({...feed,limit:feed.limit+PAGE_SIZE})}>Show more posts ({posts.length} of {total})</button>}
   </div>
-  {compose&&<Compose close={()=>setCompose(false)} onPublished={()=>setFeed(initialFeed)}/>}
  </main>;
 }

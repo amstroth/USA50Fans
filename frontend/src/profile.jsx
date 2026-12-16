@@ -8,13 +8,14 @@ import {PostCard} from './social';
 import {profileTabs,profilePosts} from './social-browsing.mjs';
 import {FriendActions} from './fan-messages';
 import {isFan} from './fan-state';
-function AccountAccess(){
- const {signIn,message}=useApp();
+export function AccountAccess({posting=false}){
+ const {signIn,message,navigate}=useApp();
  const [mode,setMode]=useState('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[displayName,setDisplayName]=useState(''),[busy,setBusy]=useState(false);
  async function submit(e){e.preventDefault();setBusy(true);try{await signIn(mode,{email,password,...(mode==='register'?{displayName}:{})});}catch(err){message(err.message);}finally{setBusy(false);}}
  return <main className="view auth-view"><div className="auth-panel">
-  <span className="auth-star">✦</span><span className="eyebrow">THE USA50 UNIVERSE</span><h1>{mode==='login'?'Welcome back ♡':'Join the fandom ✦'}</h1>
-  <p>Sign in to collect photocards, save your oshi, follow other fans, and enter free fancall lotteries.</p>
+  {posting&&<button type="button" className="text-link" onClick={()=>navigate('community')}><Icon name="back" size={17}/>Back to Social</button>}
+  <span className="auth-star">✦</span><span className="eyebrow">{posting?'NEW POST':'THE USA50 UNIVERSE'}</span><h1>{mode==='login'?posting?'Sign in to post':'Welcome back ♡':'Join the fandom ✦'}</h1>
+  <p>{posting?'Share a photo carousel, a Reel, a text post or a link from TikTok or Instagram.':'Sign in to collect photocards, save your oshi, follow other fans, and enter free fancall lotteries.'}</p>
   <div className="segmented-tabs"><button className={mode==='login'?'selected':''} onClick={()=>setMode('login')}>Log in</button><button className={mode==='register'?'selected':''} onClick={()=>setMode('register')}>Create account</button></div>
   <form className="react-form" onSubmit={submit}>
    {mode==='register'&&<label>Display name<input required minLength={2} maxLength={36} value={displayName} onChange={e=>setDisplayName(e.target.value)} autoComplete="name"/></label>}
@@ -153,7 +154,7 @@ function ProfileEmbedPreview({post}){
 function ProfilePostTile({post,onOpen}){
  return <div className="profile-post-tile">
   <button type="button" className="profile-post-open" onClick={()=>onOpen(post.id)} aria-label={'View '+(post.caption||'post')+' in scrolling profile feed'}>
-   {post.embedKind==='text'?<span className="text-post-tile"><Icon name="messages" size={18}/><span dir="auto">{post.caption}</span></span>:<><PostThumbnail post={post}/><small>{post.caption?.slice(0,64)}</small></>}
+   {post.media?<><img src={post.media.poster} loading="lazy" alt={post.media.images?.[0]?.alt||post.caption||'Post cover'}/><span className="post-format-badge"><Icon name={post.media.kind==='reel'?'film':'photos'} size={18}/>{post.media.images?.length}</span></>:post.embedKind==='text'?<span className="text-post-tile"><Icon name="messages" size={18}/><span dir="auto">{post.caption}</span></span>:<><PostThumbnail post={post}/><small>{post.caption?.slice(0,64)}</small></>}
   </button>
  </div>;
 }

@@ -23,6 +23,9 @@
      '</div><p class="social-fineprint">Tickets and perks are demo previews, not live contest entries. External-platform likes do not count; only in-app votes do. Community content is subject to moderation.</p></section>';
  }
  function socialEmbed(post){
+   if(post.media?.kind==='reel')return '<video class="fan-upload-video" controls playsinline preload="none" poster="'+e(post.media.poster)+'" src="'+e(post.media.url)+'"></video>';
+   if(post.media?.kind==='carousel')return '<div class="fan-upload-gallery '+e(post.media.aspect)+'" aria-label="Photo carousel" tabindex="0">'+post.media.images.map((image,i)=>
+     '<figure><img loading="lazy" src="'+e(image.url)+'" alt="'+e(image.alt||'Photo '+(i+1))+'">'+(post.media.images.length>1?'<figcaption>'+(i+1)+' / '+post.media.images.length+'</figcaption>':'')+'</figure>').join('')+'</div>';
    const url=e(post.url);
    if(post.embedKind==='tiktok' && /^[0-9]{12,25}$/.test(post.embedId||'')){
      return '<div class="social-embed social-tiktok"><iframe loading="lazy" title="TikTok fan content" src="https://www.tiktok.com/player/v1/'+post.embedId+'?description=1&music_info=1" allow="fullscreen; encrypted-media; picture-in-picture" referrerpolicy="strict-origin-when-cross-origin"></iframe></div>';
@@ -103,7 +106,7 @@
       '<div class="social-profile-foot"><span class="social-mini-badge">VIP '+e(person.vipLevel)+'</span><span class="social-mini-badge">'+person.fanXP+' Fan XP</span>'+
       (own?'<button class="btn secondary tiny" data-action="social-edit-bio">Edit bio</button>':store.me?'<button class="btn tiny" data-action="social-follow" data-value="'+e(person.id)+'">'+(person.isFollowing?'Following ✓':'Follow +')+'</button>':'')+'</div></section>'+
       '<div class="social-section-heading"><h2>Fan content grid</h2><small>'+posts.length+' posts</small></div>'+
-      (posts.length?'<div class="social-profile-grid">'+posts.map(p=>'<button class="social-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'"><span class="social-platform-icon">'+(p.embedKind==='text'?'Aa':p.platform==='TikTok'?'♪':'◎')+'</span><strong>'+e(p.caption)+'</strong><small>▲ '+p.upvotes+' · '+e(p.platform)+'</small></button>').join('')+'</div>':'<div class="glass panel">No public posts yet.</div>');
+      (posts.length?'<div class="social-profile-grid">'+posts.map(p=>'<button class="social-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'"><span class="social-platform-icon">'+(p.media?p.media.kind==='reel'?'▶':'▤':p.embedKind==='text'?'Aa':p.platform==='TikTok'?'♪':'◎')+'</span><strong>'+e(p.caption)+'</strong><small>▲ '+p.upvotes+' · '+e(p.platform)+'</small></button>').join('')+'</div>':'<div class="glass panel">No public posts yet.</div>');
  }
  const oldCommunity=communityScreen;
  communityScreen=function(){

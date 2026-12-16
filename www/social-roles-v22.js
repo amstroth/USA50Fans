@@ -8,7 +8,7 @@ function verified(){
  return window.USA50VerifiedBadge?.({verifiedIdol:true})||'★';
 }
 function previewPost(p){
- const image=p.embedKind==='text'?'<span class="usa50-text-tile">'+e(p.caption)+'</span>':p.thumbnailUrl&&/^https:\/\//.test(p.thumbnailUrl)?'<img loading="lazy" alt="Shared social post" src="'+e(p.thumbnailUrl)+'">':
+ const image=p.media?.poster?'<img loading="lazy" src="'+e(p.media.poster)+'" alt="Post cover">':p.embedKind==='text'?'<span class="usa50-text-tile">'+e(p.caption)+'</span>':p.thumbnailUrl&&/^https:\/\//.test(p.thumbnailUrl)?'<img loading="lazy" alt="Shared social post" src="'+e(p.thumbnailUrl)+'">':
  p.platform==='TikTok'&&/^\d{12,25}$/.test(p.embedId||'')?'<iframe title="TikTok shared post" loading="lazy" tabindex="-1" src="https://www.tiktok.com/player/v1/'+e(p.embedId)+'?controls=0&autoplay=0"></iframe>':
  '<span class="usa50-no-image">'+(p.platform==='TikTok'?'♪':'◎')+'</span>';
  return '<button class="usa50-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'" aria-label="Open post">'+image+'</button>';

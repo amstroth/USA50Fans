@@ -1,15 +1,7 @@
 /* Social posts */
-.post-type,.inbox-switch,.idol-heading nav{display:flex;align-items:center;background:#ebe0f2;border:1px solid #e6d6ef;gap:4px;border-radius:24px;padding:4px}
-.post-type button,.inbox-switch button,.idol-heading nav button{flex:1;display:flex;justify-content:center;align-items:center;gap:6px;background:transparent;color:#705582;border:0;border-radius:22px;font-size:13px;font-weight:750;min-height:37px;padding:5px 14px;white-space:nowrap}
-.post-type button[aria-pressed=true],.inbox-switch button[aria-current],.idol-heading nav button[aria-pressed=true]{background:white;color:#66397c;box-shadow:0 3px 8px #6e347517}
-.post-type button{flex:auto}
-.write-as,.post-audience{display:flex;align-items:center;gap:10px;color:#6d4580;min-width:0}
-.write-as strong{font-size:14px;overflow:hidden;text-overflow:ellipsis}
-.write-as small{margin-left:auto;color:#735d80;white-space:nowrap}
-.social-compose-modal .write-post textarea{width:100%;border:0;background:transparent;resize:vertical;padding:15px 2px 4px;line-height:1.65;min-height:120px;font-size:17px;color:#493554}
-.write-post{border-bottom:1px solid #e9ddeb;display:grid;gap:6px}
-.post-audience{font-size:13px;margin:0}
-.social-compose-modal [role=alert]{font-size:14px;color:#942251}
+.inbox-switch,.idol-heading nav{display:flex;align-items:center;background:#ebe0f2;border:1px solid #e6d6ef;gap:4px;border-radius:24px;padding:4px}
+.inbox-switch button,.idol-heading nav button{flex:1;display:flex;justify-content:center;align-items:center;gap:6px;background:transparent;color:#705582;border:0;border-radius:22px;font-size:13px;font-weight:750;min-height:37px;padding:5px 14px;white-space:nowrap}
+.inbox-switch button[aria-current],.idol-heading nav button[aria-pressed=true]{background:white;color:#66397c;box-shadow:0 3px 8px #6e347517}
 .social-page .post-caption{white-space:pre-wrap;overflow-wrap:anywhere}
 .social-page .text-entry .post-caption{font-size:16px;line-height:1.58;font-weight:450;color:#463250;padding-block:2px 10px}
 .text-post-tile{container-type:inline-size;display:flex;flex-direction:column;justify-content:center;align-items:flex-start;gap:7%;height:100%;width:100%;padding:11%;text-align:left;background:linear-gradient(140deg,#eee3ff,#fff2fa);color:#593877}
@@ -19,10 +11,9 @@
 @media(max-width:420px){
  .social-feed-heading .find-fans-link{font-size:11px;padding:0}
  .social-feed-heading .action{font-size:12px;padding:8px 12px}
- .post-type button{font-size:12px;padding-inline:7px}
 }
 @media(max-width:355px){
- .social-feed-heading .find-fans-link svg,.post-type button svg{display:none}
+ .social-feed-heading .find-fans-link svg{display:none}
  .social-page .social-feed-heading h2{font-size:19px}
  .social-feed-heading .action{padding-inline:9px}
 }
@@ -43,7 +34,7 @@
 .fan-search,.group-name input{width:100%;padding:10px 14px;min-height:43px;background:white;border:1px solid #e6d5ef;border-radius:16px;color:#89649f}
 .fan-search input{background:none;outline:none;border:none;padding:0;width:100%;min-width:0;color:#563665;font-size:14px}
 .fan-search:focus-within{outline:2px solid #9960b6;outline-offset:3px}
-.social-compose-modal .write-post textarea:focus{outline:2px solid #9960b6;outline-offset:2px;padding-inline:9px}
+
 .friends-panel section h2,.friends-panel summary{line-height:1.3;font-family:inherit;font-size:13px;font-weight:750;letter-spacing:.1px;margin:22px 0 4px;color:#735083}
 .friends-panel h2 span{padding:2px 7px;font-size:11px;background:#ebdef3;border-radius:14px}
 .friends-panel details{margin-top:20px}

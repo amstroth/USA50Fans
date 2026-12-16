@@ -136,6 +136,19 @@ npx cap open ios
 See [`docs/CODEX_NEXT_STEPS.md`](docs/CODEX_NEXT_STEPS.md). Preserve the current Node/Railway source and improve this foundation rather than starting a second blank app.
 
 
+## Social posts
+
+Open **Social → New Post** or `/react/#/community/new`. Signing in from that page returns the fan directly to the composer. Switching formats preserves the caption and selected files while the page is open. All four formats share the existing fan quota.
+
+- **Carousel** supports 1–10 photos. Arrange them, add alt text and select a shared crop. The first photo represents the post on the profile grid.
+- **External link** accepts Instagram or TikTok posts. A custom grid cover leaves the original embed in the feed.
+- **Reel** accepts one playable MP4, MOV or WebM up to 40 MB and five minutes long. Choose up to 60 seconds, a cover frame and whether to keep audio.
+- **Text** accepts 1–650 characters.
+
+The Docker image includes FFmpeg and ffprobe. For local upload testing, install both with H.264 and AAC support. Run `npm run test:media` for upload and storage checks and `npm run test:ui` with Playwright Chromium for browser tests.
+
+Keep `DATA_DIR/social-media` on the same persistent volume as the account data. Only processed JPEGs, MP4s and Reel covers are kept. The service caps these files at 200 MB total by default (`SOCIAL_MEDIA_MB`) and reserves at least 100 MB of free disk space when accepting uploads. Hidden posts count toward the cap. Reposts reuse the original files. Permanently deleting the original removes the associated media.
+
 ## Official Channels and Diary Entries (Social Hub)
 
 - Idol accounts can publish **Diary Entries**. Each idol has a separate, monotonically increasing entry number starting at `0001`, with the publication date assigned by the server. Entries appear ahead of ordinary fan content in the Social tab. Fans cannot publish entries.

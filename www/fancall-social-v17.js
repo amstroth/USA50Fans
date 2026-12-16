@@ -1,7 +1,7 @@
 /* USA50 v17: dedicated composer, navigation, free fancall lottery & room prototype. */
 (function(){
 'use strict';
-let composer=false,selectedRoom=null,localCameraStream=null;
+let selectedRoom=null,localCameraStream=null;
 function stopLocalCamera(){if(localCameraStream){localCameraStream.getTracks().forEach(t=>t.stop());localCameraStream=null;}}
 const thumbnailLookupInProgress=new Set();
 function hydrateProfileThumbnails(){
@@ -47,11 +47,6 @@ const oldMenu=menuModal;
 menuModal=function(){
  showModal('Explore USA50','<div class="grid grid-2">'+navItems.filter(([key])=>key!=='recycle').map(([key,title,ic])=>'<button class="quick-action" data-go="'+key+'">'+icon(ic)+' '+e(title)+'</button>').join('')+'</div>');
 };
-function composePage(){
- const fansite=store?.social?.myProfile?.fansite;
- if(!store?.me)return '<section class="usa50-compose-page"><h2>Sign in to share</h2><p>You need a fan account to publish a post.</p><button class="btn" data-go="profile">Go to My Page</button></section>';
- return '<section class="usa50-compose-page"><header class="usa50-compose-heading"><button type="button" data-action="usa50-compose-close">‹ Back</button><h2>New post</h2></header><div class="usa50-compose-preview"><span>✧</span><p>Share your USA50 moments</p></div><form id="social-post-form" class="form-grid"><label>Post text<textarea name="caption" maxlength="650" required placeholder="What’s on your mind?"></textarea></label><label>TikTok or Instagram link (optional)<input name="url" type="url" inputmode="url" placeholder="https://www.instagram.com/reel/..."></label><label>Post to<select name="category"><option value="fan">Fan community</option>'+(fansite?'<option value="fansite">Fansites</option>':'')+'</select></label><p class="lead">Text posts appear on your profile and in the community feed. If you include a link, share your own work with a caption of at least 6 characters.</p><button type="submit" class="btn full">Share</button></form></section>';
-}
 function roomScreen(){
  const room=store?.fancalls?.sessions?.find(s=>s.id===selectedRoom);
  if(!room)return '<div class="glass panel">Waiting room not found. <button data-action="usa50-room-close" class="btn secondary">Return</button></div>';
@@ -68,7 +63,6 @@ const oldRender=render;
 render=function(){
  oldRender();
  const content=document.querySelector('.screen');
- if(composer&&content)content.innerHTML=composePage();
  if(selectedRoom&&content){content.innerHTML=roomScreen();const preview=document.querySelector('#usa50-local-preview');if(preview&&localCameraStream)preview.srcObject=localCameraStream;}
  hydrateProfileThumbnails();
  const actions=document.querySelector('.top-actions');
@@ -78,9 +72,11 @@ render=function(){
 };
 const oldAct=act;
 act=async function(name,node){
- if(name==='social-new-post'){composer=true;selectedRoom=null;view='community';render();window.scrollTo(0,0);return;}
- if(name==='usa50-compose-close'){composer=false;render();return;}
- if(name==='usa50-room-open'){selectedRoom=node.dataset.value;composer=false;view='events';render();window.scrollTo(0,0);return;}
+ if(name==='social-new-post'){
+  if(!store?.me){go('profile');return;}
+  window.location.assign('/react/#/community/new');return;
+ }
+ if(name==='usa50-room-open'){selectedRoom=node.dataset.value;view='events';render();window.scrollTo(0,0);return;}
  if(name==='usa50-room-close'){stopLocalCamera();selectedRoom=null;render();return;}
  if(name==='usa50-camera-preview'){
   if(localCameraStream){stopLocalCamera();render();return;}
@@ -107,14 +103,11 @@ submitForm=async function(form){
   data.closesAt=new Date(data.closesAt).toISOString();data.winnerCount=Number(data.winnerCount);
   await request('/api/fancalls/create',{method:'POST',body:JSON.stringify(data)});await refresh();toast('Demo lottery created.');return;
  }
- if(form.id==='social-post-form'&&composer){
-  await oldSubmit(form);composer=false;view='profile';render();return;
- }
  return oldSubmit(form);
 };
 // Keep winners and staff synchronized to host-controlled queue transitions.
 setInterval(()=>{if(selectedRoom&&document.visibilityState==='visible')refresh().catch(()=>{});},5000);
-setInterval(()=>{if(view==='events'&&!selectedRoom&&!composer&&document.visibilityState==='visible'&&!document.querySelector('form:focus-within'))refresh().catch(()=>{});},15000);
+setInterval(()=>{if(view==='events'&&!selectedRoom&&document.visibilityState==='visible'&&!document.querySelector('form:focus-within'))refresh().catch(()=>{});},15000);
 const oldGo=go;
-go=function(screen){composer=false;selectedRoom=null;stopLocalCamera();return oldGo(screen);};
+go=function(screen){selectedRoom=null;stopLocalCamera();return oldGo(screen);};
 })();

@@ -90,9 +90,12 @@ assert.match(social,/Please only add posts you've created here\. If you're found
  'Add Post must display the exact authorship policy warning above the link field');
 assert.ok(social.indexOf('social-post-ownership-warning" id=')<social.indexOf('Instagram or TikTok post link'),
  'Authorship notice must appear immediately before the link input');
-assert.match(social,/social-compose-fullscreen-overlay/,'Add Post must open as a full-screen editor');
-assert.match(appCSS,/\.social-compose-fullscreen-overlay\.react-modal-cover\s*\{[^}]*position:fixed;inset:0/,
- 'Full-screen Add Post must cover the viewport');
+assert.match(social,/navigate\('community','new'\)/,'New post should navigate to its own page');
+assert.match(main,/routeDetail==='new'/,'The composer needs its own header and navigation');
+assert.match(social,/role="group" aria-label="Post type"/,'Choose a format before posting');
+assert.match(social,/\/api\/social\/upload/,'Native posts must upload to the server');
+assert.match(read('frontend/src/post-studio.css'),/\.is-composing>\.react-sidebar,\.is-composing>\.react-bottom-nav\{display:none\}/,
+ 'The separate screen should have no app navigation');
 assert.match(social,/thumbnailDataUrl:cover/,'Optional grid cover should be submitted');
 assert.match(social,/Use original embed preview/,'Removing an uploaded thumbnail must restore the source embed');
 assert.doesNotMatch(profile,/post\.thumbnailHidden/,'Removing an uploaded cover must not hide the embedded player');

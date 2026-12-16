@@ -1,5 +1,6 @@
 'use strict';
 const vipProgram=require('./vip-program.js');
+const {sourceUrl}=require('./social-links.mjs');
 const fs=require('node:fs'),path=require('node:path'),crypto=require('node:crypto');
 const FAN_DAILY_POST_LIMIT=5;
 const FAN_DAILY_POST_LIMIT_MESSAGE="Woah slow down there. Only 5 posts are allowed per day. Make sure you're only posting your own content. <#3";
@@ -12,6 +13,7 @@ const FAN_DAILY_POST_LIMIT_MESSAGE="Woah slow down there. Only 5 posts are allow
 module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,dataDir=null,notify=()=>{},rankNotice=()=>{}}){
   if(!db.social)db.social={posts:[],profiles:{},votes:{},follows:{},reports:[],bans:{},ticketMilestones:{},dailyCredits:{}};
   const state=db.social;
+  const uploads=require('./social-media.js')({dataDir,state,fail});
   const mediaDir=dataDir?path.join(dataDir,'social-thumbnails'):null;
   if(mediaDir)fs.mkdirSync(mediaDir,{recursive:true});
   for(const k of ['posts','profiles','votes','follows','reports','bans','ticketMilestones','dailyCredits','idolHearts','notifications','comments','postDailyCounts']){
@@ -107,7 +109,9 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
   const IMAGE_TYPES={'image/jpeg':'.jpg','image/png':'.png','image/webp':'.webp'},IMAGE_MAX=1200000;
   function imageLocation(p){return crypto.createHash('sha256').update(String(p.id)).digest('hex');}
   function pictureUrl(post){
-    const p=post.repostOf?state.posts.find(x=>x.id===post.repostOf&&!x.hidden)||post:post;
+    const p=uploads.origin(post);
+    if(!p)return null;
+    if(p.media)return uploads.describe(p).poster;
     return p.thumbnailFile?'/api/social/thumbnail/'+encodeURIComponent(p.id)+'?v='+encodeURIComponent(p.thumbnailUpdatedAt||p.createdAt||'1'):p.thumbnailUrl||null;
   }
   function verifiedImage(bytes,mime){
@@ -207,47 +211,11 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
     const ids=new Set([...state.posts.map(x=>x.authorId),...ranking.map(x=>x.id),...Object.values(db.users).filter(x=>['idol','admin','management','staff'].includes(role(x))).map(x=>x.id)]);
     if(uid)ids.add(uid);
     const profiles={};for(const target of ids){if(target)profiles[target]=publicProfile(target,uid,ranking);}
-    const posts=state.posts.filter(p=>!p.hidden).slice(-250).map(post=>{
+    const posts=state.posts.filter(p=>!p.hidden&&(!p.repostOf||uploads.origin(p))).slice(-250).map(post=>{
       const count=counts(post);
-      return {id:post.id,authorId:post.authorId,category:post.category,caption:post.caption,url:post.url,platform:post.platform,embedId:post.embedId,embedKind:post.embedKind,createdAt:post.createdAt,updatedAt:post.updatedAt||null,commentCount:(state.comments[post.id]||[]).length,thumbnailUrl:pictureUrl(post),hasCustomThumbnail:!!post.thumbnailManual,repostOf:post.repostOf||null,repostAuthor:post.repostAuthor||null,...count,heartedBy:(state.idolHearts[post.id]||[]).filter(x=>role(account(x))==='idol').map(x=>({id:x,name:account(x).displayName})),myHeart:uid?(state.idolHearts[post.id]||[]).includes(uid):false,myVote:uid?(state.votes[post.id]?.[uid]||0):0,isFollowing:Boolean(uid&&(state.follows[uid]||[]).includes(post.authorId))};
+      return {id:post.id,authorId:post.authorId,category:post.category,caption:post.caption,media:uploads.describe(post),url:post.url,platform:post.platform,embedId:post.embedId,embedKind:post.embedKind,createdAt:post.createdAt,updatedAt:post.updatedAt||null,commentCount:(state.comments[post.id]||[]).length,thumbnailUrl:pictureUrl(post),hasCustomThumbnail:!!post.thumbnailManual,repostOf:post.repostOf||null,repostAuthor:post.repostAuthor||null,...count,heartedBy:(state.idolHearts[post.id]||[]).filter(x=>role(account(x))==='idol').map(x=>({id:x,name:account(x).displayName})),myHeart:uid?(state.idolHearts[post.id]||[]).includes(uid):false,myVote:uid?(state.votes[post.id]?.[uid]||0):0,isFollowing:Boolean(uid&&(state.follows[uid]||[]).includes(post.authorId))};
     });
     return {posts,profiles,rankings:ranking,following:uid?(state.follows[uid]||[]):[],myProfile:uid?profiles[uid]:null,savedPostIds:uid?(profileFor(uid).savedPostIds||[]):[],notifications:uid?(state.notifications[uid]||[]).slice(-40).reverse():[],topHashtags:Object.entries(state.posts.filter(p=>!p.hidden).flatMap(p=>(p.caption.match(/#[A-Za-z0-9_]+/g)||[]).map(t=>t.toLowerCase())).reduce((a,h)=>(a[h]=(a[h]||0)+1,a),{})).sort((a,b)=>b[1]-a[1]).slice(0,12).map(([tag,count])=>({tag,count})),top100Limit:100,earnings:{postPullPoints:50,dailyCreditedPosts:2,upvotesPerTicket:100},policy:'Demo awards, not real fancall entry or confirmed ticketing.',reports:role(user)==='admin'?state.reports.filter(x=>x.status==='pending').slice(-80):[],bans:role(user)==='admin'?state.bans:{}};
-  }
-  // Canonicalize public post links while accepting the short/share links copied on phones.
-  // Short links do not include a media ID, so they are link-only previews until
-  // a trusted redirect is resolved. Never treat arbitrary hosts as social posts.
-  function sourceUrl(raw){
-    let u;
-    try{u=new URL(String(raw||'').trim());}catch{return null;}
-    if(u.protocol!=='https:'||u.username||u.password)return null;
-    const h=u.hostname.toLowerCase().replace(/^www\./,'');
-    const path=u.pathname;
-    if(h==='tiktok.com'||h==='m.tiktok.com'){
-      const m=path.match(/^\/@([A-Za-z0-9._]+)\/(video|photo)\/(\d{12,25})\/?$/i);
-      if(m){
-        const format=m[2].toLowerCase();
-        return {url:'https://www.tiktok.com/@'+m[1]+'/'+format+'/'+m[3],platform:'TikTok',embedKind:format==='video'?'tiktok':'link',embedId:format==='video'?m[3]:null};
-      }
-      const share=path.match(/^\/t\/([A-Za-z0-9_-]{4,80})\/?$/i);
-      if(share)return {url:'https://www.tiktok.com/t/'+share[1]+'/',platform:'TikTok',embedKind:'link',embedId:null};
-      return null;
-    }
-    if(h==='vt.tiktok.com'||h==='vm.tiktok.com'){
-      const m=path.match(/^\/([A-Za-z0-9_-]{4,80})\/?$/);
-      if(!m)return null;
-      return {url:'https://'+h+'/'+m[1]+'/',platform:'TikTok',embedKind:'link',embedId:null};
-    }
-    if(h==='instagram.com'||h==='m.instagram.com'){
-      const m=path.match(/^\/(p|reel|reels|tv)\/([A-Za-z0-9_-]{5,32})\/?$/i);
-      if(m){
-        const kind=m[1].toLowerCase()==='reels'?'reel':m[1].toLowerCase();
-        return {url:'https://www.instagram.com/'+kind+'/'+m[2]+'/',platform:'Instagram',embedKind:kind,embedId:m[2]};
-      }
-      const share=path.match(/^\/share\/(reel|reels|p|post|tv)\/([A-Za-z0-9_-]{4,100})\/?$/i);
-      if(share)return {url:'https://www.instagram.com/share/'+share[1]+'/'+share[2]+'/',platform:'Instagram',embedKind:'link',embedId:null};
-      return null;
-    }
-    return null;
   }
   // Reuse an in-flight lookup when the feed and profile open the same clip.
   const embedRequests=new WeakMap();
@@ -406,6 +374,7 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
     }
     if(deleted.some(x=>x.id.startsWith('legacy-')))db.posts=(db.posts||[]).filter(x=>!toDelete.has('legacy-'+x.id));
     save();
+    for(const item of deleted)uploads.remove(item);
     return {deletedCount:deleted.length,removedHearts:main.hearts,
       removedPostXP:main.base,removedVoteXP:main.votes,removedHeartXP:main.heartXP,
       removedFanXP:Math.max(0,main.total),postId:post.id};
@@ -420,6 +389,46 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
     const source=linked?sourceUrl(url):{url:null,platform:'Text',embedKind:'text',embedId:null};
     if(!source)return {error:'Use a public TikTok or Instagram post link.'};
     return {caption,source,category:data.category==='fansite'?'fansite':'fan'};
+  }
+  function creditPost(u,post,res){
+    const day=now().slice(0,10);
+    post.createdAt=now();
+    const profile=profileFor(u.id);
+    const prior={xp:profile.xp,points:u.state.pullPoints,count:state.postDailyCounts[u.id],credits:state.dailyCredits[u.id]};
+    recordFanPost(u,day);
+    state.posts.push(post);
+    const credit=prior.credits?.day===day?{...prior.credits}:{day,count:0};
+    const pointsAwarded=credit.count<2?50:0;
+    if(pointsAwarded){u.state.pullPoints=(u.state.pullPoints||0)+pointsAwarded;credit.count++;}
+    state.dailyCredits[u.id]=credit;
+    profile.xp+=15;
+    try{save();}catch(error){
+      state.posts.pop();profile.xp=prior.xp;u.state.pullPoints=prior.points;
+      state.postDailyCounts[u.id]=prior.count;state.dailyCredits[u.id]=prior.credits;throw error;
+    }
+    json(res,201,{ok:true,postId:post.id,pullPointsAwarded:pointsAwarded,fanXPAwarded:15});
+    return true;
+  }
+  function upload(req,res){
+    const u=requireFan(req,res);if(!u)return;
+    function allowed(){
+      if(!['fan','idol','admin'].includes(role(u))||state.bans[u.id]){fail(res,403,'Posting is unavailable.');return false;}
+      if(fanPostLimitReached(u,now().slice(0,10))){fail(res,429,FAN_DAILY_POST_LIMIT_MESSAGE);return false;}
+      return true;
+    }
+    if(!allowed())return;
+    function check(data,existing){
+      if(userFrom(req)?.id!==u.id||u.mustChangePassword)return fail(res,401,'Sign in again to publish.'),null;
+      if(!allowed())return null;
+      const category=data.category==='fansite'?'fansite':'fan';
+      if(category==='fansite'&&!approvedFansite(u.id))return fail(res,403,'Fansite publishing requires management approval.'),null;
+      if(existing)return existing;
+      const caption=typeof data.caption==='string'?data.caption.trim():'';
+      if(caption.length>650)return fail(res,400,'Use up to 650 characters.'),null;
+      return {id:id(),authorId:u.id,category,caption,url:null,platform:'USA50',embedKind:data.kind==='reel'?'native-reel':'carousel',
+        embedId:null,baseXP:15,createdAt:now(),hidden:false};
+    }
+    return uploads.publish(req,res,u,check,post=>creditPost(u,post,res));
   }
   async function handlePost(req,res,ep,data){
     if(!ep.startsWith('/api/social/'))return false;
@@ -452,14 +461,7 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
       // Recheck after async provider metadata fetch so concurrent requests
       // cannot both spend the same last daily slot.
       if(fanPostLimitReached(u,day))return fail(res,429,FAN_DAILY_POST_LIMIT_MESSAGE),true;
-      recordFanPost(u,day);
-      state.posts.push(post);
-      const credit=state.dailyCredits[u.id]||{day,count:0};if(credit.day!==day){credit.day=day;credit.count=0;}
-      let pointsAwarded=0;
-      if(credit.count<2){pointsAwarded=50;u.state.pullPoints=(u.state.pullPoints||0)+50;credit.count++;}
-      state.dailyCredits[u.id]=credit;
-      profileFor(u.id).xp+=15;
-      save();return json(res,201,{ok:true,postId:post.id,pullPointsAwarded:pointsAwarded,fanXPAwarded:15}),true;
+      return creditPost(u,post,res);
     }
     if(ep==='/api/social/post-edit'){
       const post=state.posts.find(p=>p.id===String(data.postId||'')&&!p.hidden);
@@ -467,6 +469,17 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
       if(post.authorId!==u.id&&role(u)!=='admin')return fail(res,403,'Only the author or management can edit this post.'),true;
       // Retain engagement and social identity; cover affects the profile grid only.
       if(state.bans[u.id])return fail(res,403,'Social posting is currently suspended.'),true;
+      if(uploads.origin(post)?.media){
+        if(data.url||Object.hasOwn(data,'thumbnailDataUrl'))return fail(res,400,'This post already has uploaded media.'),true;
+        const caption=typeof data.caption==='string'?data.caption.trim():'';
+        if(caption.length>650)return fail(res,400,'Use up to 650 characters.'),true;
+        if(data.category==='fansite'&&!approvedFansite(post.authorId))return fail(res,403,'Fansite publishing requires approval.'),true;
+        post.caption=caption;post.category=data.category==='fansite'?'fansite':'fan';post.updatedAt=now();
+        if(post.media?.kind==='carousel'&&Array.isArray(data.alts)){
+          post.media.items.forEach((item,i)=>{if(typeof data.alts[i]==='string')item.alt=data.alts[i].trim().slice(0,180);});
+        }
+        save();return json(res,200,{ok:true,postId:post.id,thumbnailUrl:pictureUrl(post)}),true;
+      }
       const {caption,source,category,error}=content(data,post);
       if(error)return fail(res,400,error),true;
       if(category==='fansite'&&!approvedFansite(post.authorId))return fail(res,403,'Fansite publishing requires approval.'),true;
@@ -609,7 +622,7 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
     if(ep==='/api/social/repost'){
       if(state.bans[u.id])return fail(res,403,'Social posting is currently suspended.'),true;
       const original=state.posts.find(p=>p.id===data.postId&&!p.hidden);
-      if(!original)return fail(res,404,'Post not found.'),true;
+      if(!original||!uploads.origin(original))return fail(res,404,'Post not found.'),true;
       if(original.authorId===u.id)return fail(res,400,'You cannot repost your own post.'),true;
       if(state.posts.some(p=>p.authorId===u.id&&p.repostOf===original.id&&!p.hidden))return fail(res,409,'Already reposted.'),true;
       const day=now().slice(0,10);
@@ -637,6 +650,8 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
         const post=state.posts.find(p=>p.id===data.postId);
         if(!post)return fail(res,404,'Post not found.'),true;
         post.hidden=true;
+        // A hidden original must not remain accessible through nested reposts.
+        for(const copy of state.posts)if(copy.repostOf&&!uploads.origin(copy))copy.hidden=true;
         for(const r of state.reports)if(r.postId===post.id)r.status='resolved';
         save();return json(res,200,{ok:true}),true;
       }
@@ -656,5 +671,5 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
     }
     return fail(res,404,'Unknown social endpoint.'),true;
   }
-  return {info,identity,fanProfile:(uid,viewer)=>publicProfile(uid,viewer,ranks()),handlePost,resolveEmbed,serveThumbnail,commentsFor};
+  return {info,identity,upload,serveMedia:uploads.serve,fanProfile:(uid,viewer)=>publicProfile(uid,viewer,ranks()),handlePost,resolveEmbed,serveThumbnail,commentsFor};
 };

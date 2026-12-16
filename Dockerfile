@@ -4,6 +4,7 @@ WORKDIR /app
 COPY package.json ./
 COPY vite.config.mjs ./
 COPY frontend ./frontend
+COPY social-links.mjs ./
 COPY server.js ./server.js
 COPY tests/react-experiences.mjs ./tests/react-experiences.mjs
 COPY tests/pull-sequence.mjs ./tests/pull-sequence.mjs
@@ -11,6 +12,7 @@ RUN npm install --ignore-scripts --no-audit --no-fund
 RUN node tests/pull-sequence.mjs && node tests/react-experiences.mjs && npm run build:react && test -s www/react/index.html && test -d www/react/assets
 
 FROM node:22-alpine
+RUN apk add --no-cache ffmpeg
 WORKDIR /app
 COPY package.json ./
 RUN npm install --omit=dev --ignore-scripts --no-audit --no-fund
@@ -28,6 +30,7 @@ COPY tests/social-images.mjs ./tests/social-images.mjs
 COPY tests/social-delete-comments.mjs ./tests/social-delete-comments.mjs
 COPY tests/social-daily-limit.mjs ./tests/social-daily-limit.mjs
 COPY tests/fan-chats.mjs ./tests/fan-chats.mjs
+COPY tests/social-media.mjs ./tests/social-media.mjs
 COPY tests/economy-demo-checkout.mjs ./tests/economy-demo-checkout.mjs
 COPY tests/gacha-ticket-pools.mjs ./tests/gacha-ticket-pools.mjs
 COPY tests/idol-profiles.mjs ./tests/idol-profiles.mjs
@@ -40,6 +43,8 @@ COPY role-features.js ./
 COPY idol-profiles.js ./
 COPY idol-gallery.js ./
 COPY social-hub.js ./
+COPY social-media.js ./
+COPY social-links.mjs ./
 COPY fan-chats.js ./
 COPY official-diary.js ./
 COPY official-auto-sync.js ./
@@ -67,6 +72,7 @@ RUN node tests/social-images.mjs
 RUN node tests/social-delete-comments.mjs
 RUN node tests/social-daily-limit.mjs
 RUN node tests/fan-chats.mjs
+RUN node tests/social-media.mjs
 RUN node tests/economy-demo-checkout.mjs
 RUN node tests/gacha-ticket-pools.mjs
 RUN node tests/official-channels.mjs

@@ -90,6 +90,9 @@ const hits=new Map();function rateLimit(req){let key=req.socket.remoteAddress+':
 
 async function api(req,res,url){
  const method=req.method;
+ if(method==='POST'&&url.pathname==='/api/social/upload')return socialHub.upload(req,res);
+ if((method==='GET'||method==='HEAD')&&url.pathname.startsWith('/api/social/media/'))
+  return socialHub.serveMedia(req,res,url.pathname.slice('/api/social/media/'.length));
  if(method==='GET'&&url.pathname.startsWith('/api/fans/'))return fanChats(req,res,url);
  if((method==='GET'||method==='HEAD')&&url.pathname.startsWith('/api/idol-gallery/')){
   const bits=url.pathname.slice('/api/idol-gallery/'.length).split('/');
@@ -371,7 +374,7 @@ function serve(req,res,url){
     });return;
   }
 
- fs.readFile(full,(err,bytes)=>{if(err)return fail(res,404,'Not found');res.writeHead(200,{'Content-Type':mime[path.extname(full)]||'application/octet-stream','Cache-Control':full.endsWith('index.html')?'no-cache':'public, max-age=3600','X-Content-Type-Options':'nosniff','X-Frame-Options':(url.pathname==='/index.html'&&url.searchParams.get('embed')==='1')?'SAMEORIGIN':'DENY','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"default-src 'self'; connect-src 'self' https:; img-src 'self' data: blob: https:; style-src 'self' 'unsafe-inline'; script-src 'self' https://www.instagram.com; frame-src 'self' https://www.tiktok.com https://www.instagram.com https://iframe.videodelivery.net https://*.cloudflarestream.com; object-src 'none'; base-uri 'none'; frame-ancestors "+((url.pathname==='/index.html'&&url.searchParams.get('embed')==='1')?"'self'":"'none'")});res.end(bytes);});
+ fs.readFile(full,(err,bytes)=>{if(err)return fail(res,404,'Not found');res.writeHead(200,{'Content-Type':mime[path.extname(full)]||'application/octet-stream','Cache-Control':full.endsWith('index.html')?'no-cache':'public, max-age=3600','X-Content-Type-Options':'nosniff','X-Frame-Options':(url.pathname==='/index.html'&&url.searchParams.get('embed')==='1')?'SAMEORIGIN':'DENY','Referrer-Policy':'strict-origin-when-cross-origin','Content-Security-Policy':"default-src 'self'; connect-src 'self' https:; img-src 'self' data: blob: https:; media-src 'self' blob:; style-src 'self' 'unsafe-inline'; script-src 'self' https://www.instagram.com; frame-src 'self' https://www.tiktok.com https://www.instagram.com https://iframe.videodelivery.net https://*.cloudflarestream.com; object-src 'none'; base-uri 'none'; frame-ancestors "+((url.pathname==='/index.html'&&url.searchParams.get('embed')==='1')?"'self'":"'none'")});res.end(bytes);});
 }
 const server=http.createServer((req,res)=>{
  const origin=req.headers.origin;

@@ -4,7 +4,7 @@ import {AppProvider,NAV,useApp} from './state';
 import {Icon} from './ui';
 import {HomePage,CollectionPage,ShopPage,LegacyPage} from './core-pages';
 import {SocialPage} from './social';
-import {ProfilePage} from './profile';
+import {AccountAccess,ProfilePage} from './profile';
 import {EventsPage} from './events';
 import {RankingsPage} from './rankings';
 import {LivePage} from './live';
@@ -19,6 +19,7 @@ import {FanProvider,useFans} from './fan-state';
 import './app.css';
 import './experience.css';
 import './community.css';
+import './post-studio.css';
 function Mailbox(){
  const {data,markMail,setMailOpen,navigate,message,setSelectedStreamId,setSelectedProfile}=useApp();
  const items=data?.mailbox?.items||[];
@@ -43,7 +44,7 @@ function AppShell(){
  const {counts}=useFans();
  const fanUpdates=counts.unread+counts.requests;
  const chatBadge=fanUpdates>0&&<b className="fan-notice" aria-label={fanUpdates+' new fan updates'}>{fanUpdates>99?'99+':fanUpdates}</b>;
- const {data,route,navigate,mailOpen,setMailOpen,loading,error,refresh,setError,setSelectedProfile}=useApp(),[menuOpen,setMenuOpen]=useState(false);
+ const {data,route,routeDetail,navigate,mailOpen,setMailOpen,loading,error,refresh,setError,setSelectedProfile}=useApp(),[menuOpen,setMenuOpen]=useState(false);
  const me=data?.me,mailCount=data?.mailbox?.unread||0,eventCount=data?.liveEvents?.newCount||0;
  const drawer=useRef(null),menuButton=useRef(null),mailButton=useRef(null);
  useEffect(()=>{
@@ -69,7 +70,8 @@ function AppShell(){
  },[menuOpen,mailOpen]);
  useEffect(()=>{setMenuOpen(false);},[route]);
  const titles=Object.fromEntries(NAV.map(x=>[x.id,x.name]));
- useEffect(()=>{document.title='USA50 · '+(titles[route]||'Fan Club');},[route]);
+ const writing=route==='community'&&routeDetail==='new';
+ useEffect(()=>{document.title='USA50 · '+(writing?'New post':titles[route]||'Fan Club');},[route,writing]);
  useEffect(()=>{
   function handle(event){if(event.origin!==window.location.origin||event.data?.type!=='usa50:legacy-navigate')return;
    const target=event.data.route;
@@ -78,6 +80,7 @@ function AppShell(){
   window.addEventListener('message',handle);return()=>window.removeEventListener('message',handle);
  },[route,navigate]);
  if(loading)return <div className="react-loading"><div>✦</div><strong>USA50</strong><p>Opening your fan universe…</p></div>;
+ if(writing&&data&&!me)return <div className="post-access"><AccountAccess posting/></div>;
  if(error&&!data)return <div className="react-loading"><div>✧</div><h2>Could not load USA50</h2><p>{error}</p><button className="action primary" onClick={()=>refresh().catch(err=>setError(err.message))}>Try again</button><a href="/index.html">Open classic app</a></div>;
  function switchTo(page){
   setMenuOpen(false);
@@ -85,7 +88,7 @@ function AppShell(){
   navigate(page);
  }
  const navLink=(entry,className='')=><button key={entry.id} className={'nav-link '+className+(route===entry.id?' active':'')} onClick={()=>switchTo(entry.id)} aria-current={route===entry.id?'page':undefined}><Icon name={entry.icon} size={20}/><span>{entry.name}</span>{entry.id==='messages'&&chatBadge}{entry.id==='events'&&eventCount>0&&<i className="nav-dot" aria-label={eventCount+' new Events'}/>}</button>;
- return <div className="react-app">
+ return <div className={writing?'react-app is-composing':'react-app'}>
   <aside ref={drawer} id="fan-navigation" inert={mailOpen} aria-label="Fan club navigation" className={'react-sidebar '+(menuOpen?'menu-open':'')}>
    <button className="drawer-close" onClick={()=>setMenuOpen(false)} aria-label="Close menu"><Icon name="x"/></button>
    <button className="sidebar-logo" onClick={()=>switchTo('home')}><span>USA50</span><small>FAN CLUB</small></button>
@@ -93,7 +96,7 @@ function AppShell(){
    <div className="sidebar-foot"><span className="eyebrow">DEVELOPMENT PREVIEW</span><p>Closer to your stars ♡</p>{route!=='messages'&&<a href="/index.html" className="classic-link">Use original interface <Icon name="external" size={13}/></a>}</div>
   </aside>
   <div className="react-main" inert={menuOpen||mailOpen}>
-   {route!=='messages'&&<header className="react-topbar">
+   {!writing&&route!=='messages'&&<header className="react-topbar">
     <button ref={menuButton} className="react-menu-toggle" aria-controls="fan-navigation" aria-expanded={menuOpen} onClick={()=>setMenuOpen(x=>!x)} aria-label="Toggle menu"><Icon name={menuOpen?'x':'menu'}/></button>
     <button className="react-brand" onClick={()=>switchTo('home')} aria-label="USA50 Fan Club home"><strong>USA50</strong><small>FAN CLUB</small></button>
     <span className="breadcrumb">✧ Fan Universe / {titles[route]}</span>

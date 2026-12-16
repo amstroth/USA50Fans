@@ -1,6 +1,13 @@
 import React from 'react';
 import {dateLabel,number} from './api';
 const paths={
+ photos:<><rect x="3" y="5" width="16" height="16" rx="3"/><path d="M7 2h11a4 4 0 0 1 4 4v11M3 16l5-5 4 4 2-2 5 5"/><circle cx="14" cy="9" r="1"/></>,
+ film:<><rect x="3" y="3" width="18" height="18" rx="5"/><path d="M4 9h16M8 3l3 6m3-6 3 6m-7 3 5 3-5 3z"/></>,
+ type:<><path d="M3 18 8.5 5 14 18M5 14h7M21 12v6m0-3a3.2 3.2 0 1 1-6.4 0 3.2 3.2 0 1 1 6.4 0"/></>,
+ chain:<><path d="m10 13.8 4-4m-6.5.6-2 2a4.5 4.5 0 0 0 6.4 6.4l2-2m-3.8-9.6 2-2a4.5 4.5 0 0 1 6.4 6.4l-2 2"/></>,
+ globe:<><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c-5 5-5 13 0 18 5-5 5-13 0-18Z"/></>,
+ trash:<><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"/></>,
+ hash:<><path d="M10 4 6 20m12-16-4 16M4 9h17M3 15h17"/></>,
  search:<><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 5 5"/></>,
  send:<path d="m21 3-7 18-3-8-8-3zM11 13 21 3"/>,
  info:<><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.2"/></>,
