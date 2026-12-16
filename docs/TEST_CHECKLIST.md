@@ -3,6 +3,11 @@
 - [ ] Home loads on desktop, iPhone-size mobile, Android-size mobile; bottom navigation works.
 - [ ] Guest can view Home, Collection, Community, Events, Shop, Fansites and message previews.
 - [ ] New account registers, then can sign out and sign in again.
+- [ ] Publish a short text post from Social, edit it and open it on My Page. Check hashtags, comments and reposts. Linked posts still show their original media.
+- [ ] From Messages → Friends, find an account without posts. Check request, cancellation, decline and acceptance in two separate sessions. Following alone must not enable chat.
+- [ ] Send a direct message and start a group with two friends. Check unread counts, reload, scrolling to earlier messages, leaving, removing friends and blocking. An unrelated fan cannot view either chat.
+- [ ] Report one message and check the management queue shows only the reported text. Confirm history persists after restarting with the same DATA_DIR (retain fan-chats.sqlite alongside the account store).
+- [ ] Open Idol Profiles at phone and desktop widths. Switch teams, browse the gallery and open the idol’s social profile and official messages.
 - [ ] Collection shows starter R/SR cards, locked cards and progress accurately.
 - [ ] A demo pull costs 300 test STARS; pulling different rarities updates the album.
 - [ ] At pull 30 the remaining missing cards are granted, album is 100%, and free-set preview unlocks.

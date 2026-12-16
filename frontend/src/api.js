@@ -6,7 +6,7 @@ export async function api(path,{method='GET',body,...other}={}){
  try{response=await fetch(API_BASE+path,{method,body:body===undefined?undefined:typeof body==='string'?body:JSON.stringify(body),credentials:'include',...other,headers});}
  catch {throw new Error('Cannot reach the USA50 server. Check your connection and try again.');}
  const payload=await response.json().catch(()=>null);
- if(!response.ok)throw new Error(payload?.error||'The request could not be completed.');
+ if(!response.ok)throw Object.assign(new Error(payload?.error||'The request could not be completed.'),{status:response.status});
  return payload;
 }
 export const number=n=>Number(n||0).toLocaleString('en-US');

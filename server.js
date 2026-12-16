@@ -83,12 +83,14 @@ const roleFeatures=require('./role-features.js')({db,save,id,hashPass,checkPass,
 const idolProfiles=require('./idol-profiles.js')({db,save,now,members,dataDir:DATA_DIR,userFrom,json,fail});
 const idolGallery=require('./idol-gallery.js')({db,save,now,members,dataDir:DATA_DIR,userFrom,json,fail});
 const socialHub=require('./social-hub.js')({db,save,id,bodyText,now,json,fail,userFrom,dataDir:DATA_DIR,notify:notifier.push,rankNotice:notifier.rank});
+const fanChats=require('./fan-chats.js')({db,dataDir:DATA_DIR,id,now,save,userFrom,json,fail,social:socialHub});
 const officialDiary=require('./official-diary.js')({db,save,id,now,json,fail,userFrom,dataDir:DATA_DIR});
 const cardStudio=require('./card-studio.js')({db,save,id,now,bodyText,json,fail,userFrom,dataDir:DATA_DIR,baseCards:cards,baseAlbums:albums,rarityWeights:RARITY_WEIGHTS,packCost:PACK_COST,hardPity:HARD_PITY,baseAlbumId:ALBUM_ID,notify:notifier.push});
 const hits=new Map();function rateLimit(req){let key=req.socket.remoteAddress+':auth',e=hits.get(key)||{at:Date.now(),n:0};if(Date.now()-e.at>60000)e={at:Date.now(),n:0};e.n++;hits.set(key,e);return e.n>12;}
 
 async function api(req,res,url){
  const method=req.method;
+ if(method==='GET'&&url.pathname.startsWith('/api/fans/'))return fanChats(req,res,url);
  if((method==='GET'||method==='HEAD')&&url.pathname.startsWith('/api/idol-gallery/')){
   const bits=url.pathname.slice('/api/idol-gallery/'.length).split('/');
   return bits.length===3||bits.length===4?idolGallery.serve(req,res,bits[0],bits[1],bits[2],bits[3]):fail(res,404,'Photo unavailable.');
@@ -134,6 +136,7 @@ async function api(req,res,url){
  let raw='';try{for await (const chunk of req){raw+=chunk;if(raw.length>maxPostBytes)return fail(res,413,'Request is too large.');}}catch{return fail(res,400,'Unreadable request.');}
  let data;try{data=raw?JSON.parse(raw):{};}catch{return fail(res,400,'Invalid JSON.');}
  const ep=url.pathname;
+ if(ep.startsWith('/api/fans/'))return fanChats(req,res,url,data);
  if(ep==='/api/idol-gallery/update')return idolGallery.update(req,res,data);
  if(ep==='/api/idol-profiles/update')return idolProfiles.update(req,res,data);
  if(ep==='/api/diary/publish')return officialDiary.createDiary(req,res,data);

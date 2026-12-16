@@ -27,6 +27,7 @@ COPY tests/live-streams.mjs ./tests/live-streams.mjs
 COPY tests/social-images.mjs ./tests/social-images.mjs
 COPY tests/social-delete-comments.mjs ./tests/social-delete-comments.mjs
 COPY tests/social-daily-limit.mjs ./tests/social-daily-limit.mjs
+COPY tests/fan-chats.mjs ./tests/fan-chats.mjs
 COPY tests/economy-demo-checkout.mjs ./tests/economy-demo-checkout.mjs
 COPY tests/gacha-ticket-pools.mjs ./tests/gacha-ticket-pools.mjs
 COPY tests/idol-profiles.mjs ./tests/idol-profiles.mjs
@@ -39,6 +40,7 @@ COPY role-features.js ./
 COPY idol-profiles.js ./
 COPY idol-gallery.js ./
 COPY social-hub.js ./
+COPY fan-chats.js ./
 COPY official-diary.js ./
 COPY official-auto-sync.js ./
 COPY card-studio.js ./
@@ -64,6 +66,7 @@ RUN node tests/idol-gallery.mjs
 RUN node tests/social-images.mjs
 RUN node tests/social-delete-comments.mjs
 RUN node tests/social-daily-limit.mjs
+RUN node tests/fan-chats.mjs
 RUN node tests/economy-demo-checkout.mjs
 RUN node tests/gacha-ticket-pools.mjs
 RUN node tests/official-channels.mjs

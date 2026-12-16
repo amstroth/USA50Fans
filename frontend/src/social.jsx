@@ -6,6 +6,7 @@ import {groupDiaries} from './navigation.mjs';
 import {Avatar,Badge,Empty,Icon,SectionTitle,VerifiedStar,rankTone} from './ui';
 import {api,dateLabel,safeUrl} from './api';
 import {browseFeed,initialFeed,PAGE_SIZE} from './social-browsing.mjs';
+import {isFan} from './fan-state';
 async function bannerImage(file){
  if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>15_000_000)throw Error('Choose a JPG, PNG or WebP image under 15 MB.');
  const input=URL.createObjectURL(file);
@@ -225,7 +226,7 @@ export function PostCard({post,author,onOpenProfile}){
    if(action==='heart')message(result.alreadyHearted?'You already hearted this post.':'Idol heart sent! +150 Fan XP awarded.');
   }catch(err){if(err.message===FAN_POST_LIMIT_MESSAGE)setLimitOpen(true);else message(err.message);}finally{setBusy('');}
  }
- return <article className="social-entry">
+ return <article className={'social-entry'+(post.embedKind==='text'?' text-entry':'')}>
   <header className="post-author">
    <Avatar profile={author} size="sm"/>
    <div><button className="user-handle" onClick={()=>{onOpenProfile?.();navigate('profile');setSelectedProfile(post.authorId);}}>@{author?.handle||'fan'} <VerifiedStar profile={author}/></button>
@@ -233,7 +234,7 @@ export function PostCard({post,author,onOpenProfile}){
    {author?.rank&&<button className={'social-rank-link rank-tone-'+rankTone(author.rank)} onClick={()=>navigate('rankings')} title="View Fan Rankings"><Badge tone="pink">#{author.rank} Fan <Icon name="chevron" size={12}/></Badge></button>}
   </header>
   {post.repostOf&&<div className="repost-line">↻ Reposted from @{post.repostAuthor}</div>}
-  <Media post={post} key={post.url}/><p className="post-caption">{post.caption}</p>
+  {post.url&&<Media post={post} key={post.url}/>}<p className="post-caption" dir="auto">{post.caption}</p>
   <footer className="post-footer">
    <div className="post-actions">
     <button disabled={own||Boolean(busy)} aria-label={'Upvote · '+(post.upvotes||0)} aria-pressed={post.myVote===1} className={post.myVote===1?'selected':''} onClick={()=>interact('up','/api/social/vote',{postId:post.id,vote:1})}>▲ {post.upvotes||0}</button>
@@ -246,7 +247,7 @@ export function PostCard({post,author,onOpenProfile}){
    {post.heartedBy?.length>0&&<p className="hearted-label">♥ Hearted by {post.heartedBy.map(x=>x.name).join(post.heartedBy.length===2?' and ':', ')}</p>}
    <div className="post-links">
     {safeUrl(post.url)&&<a href={safeUrl(post.url)} target="_blank" rel="noopener noreferrer">Open original <Icon name="external" size={13}/></a>}
-    {(own||me?.role==='admin')&&<button className="quiet-button" onClick={()=>setEditPost(true)} aria-label="Edit Social post and profile-grid thumbnail"><Icon name="settings" size={13}/> Edit post</button>}
+    {(own||me?.role==='admin')&&<button className="quiet-button" onClick={()=>setEditPost(true)} aria-label={post.embedKind==='text'?'Edit text post':'Edit Social post and profile-grid thumbnail'}><Icon name="settings" size={13}/> Edit post</button>}
     {!own&&<button className="quiet-button" onClick={()=>{const reason=window.prompt('Reason for reporting this post (optional):');if(reason===null)return;interact('report','/api/social/report',{postId:post.id,reason});}}>Report</button>}
    </div>
   </footer>
@@ -274,7 +275,8 @@ async function gridCoverData(file){
  }finally{URL.revokeObjectURL(url);}
 }
 export function Compose({close,post=null,onPublished}){
- const {run,message}=useApp(),editing=!!post;
+ const {data,run,message}=useApp(),editing=!!post;
+ const [linked,setLinked]=useState(Boolean(post?.url)),[error,setError]=useState('');
  const [caption,setCaption]=useState(post?.caption||''),[url,setUrl]=useState(post?.url||''),[category,setCategory]=useState(post?.category||'fan');
  const [cover,setCover]=useState(null),[thumbnailMode,setThumbnailMode]=useState(post?.hasCustomThumbnail?'custom':'auto'),[uploading,setUploading]=useState(false),[busy,setBusy]=useState(false),[confirmDelete,setConfirmDelete]=useState(false),[deleting,setDeleting]=useState(false),[limitOpen,setLimitOpen]=useState(false);
  // Consume Escape before the profile feed so only the top dialog closes.
@@ -295,15 +297,15 @@ export function Compose({close,post=null,onPublished}){
   finally{setUploading(false);}
  }
  async function submit(e){
-  e.preventDefault();setBusy(true);
+  e.preventDefault();if(busy)return;setBusy(true);setError('');
   try{
-   const payload={caption,url,category,...(editing?{postId:post.id}:{}),
-    ...(thumbnailMode==='custom'&&cover?{thumbnailDataUrl:cover}:thumbnailMode==='auto'&&editing&&post?.hasCustomThumbnail?{clearThumbnail:true}:{})};
+   const payload={caption,url:linked?url.trim():null,category,...(editing?{postId:post.id}:{}),
+    ...(linked&&thumbnailMode==='custom'&&cover?{thumbnailDataUrl:cover}:thumbnailMode==='auto'&&editing&&post?.hasCustomThumbnail?{clearThumbnail:true}:{})};
    const result=await run(editing?'/api/social/post-edit':'/api/social/post',payload);
    if(!editing)onPublished?.();
    message(editing?'Post updated ♡':'Post published. +'+result.fanXPAwarded+' Fan XP');
    close();
-  }catch(err){if(err.message===FAN_POST_LIMIT_MESSAGE)setLimitOpen(true);else message(err.message);}finally{setBusy(false);}
+  }catch(err){if(err.message===FAN_POST_LIMIT_MESSAGE)setLimitOpen(true);else setError(err.message);}finally{setBusy(false);}
  }
  async function deletePost(){
   if(!editing||!confirmDelete||deleting)return;
@@ -317,12 +319,19 @@ export function Compose({close,post=null,onPublished}){
  const preview=thumbnailMode==='custom'?(cover||post?.thumbnailUrl):!post?.hasCustomThumbnail?post?.thumbnailUrl:null;
  return createPortal(<div className={'react-modal-cover social-compose-cover-overlay'+(!editing?' social-compose-fullscreen-overlay':'')} role="presentation" onMouseDown={e=>{if(e.target===e.currentTarget)close();}}>
   <div role="dialog" aria-modal="true" aria-label={editing?'Edit Social post':'Share Social post'} className={'react-modal social-compose-modal'+(!editing?' social-compose-fullscreen':'')}>
-   <header><h2>{editing?'Edit post':'Share a USA50 edit ♡'}</h2><button type="button" aria-label="Close post editor" onClick={close}><Icon name="x"/></button></header>
+   <header><h2>{editing?'Edit post':'New post'}</h2><button type="button" aria-label="Close post editor" onClick={close}><Icon name="x"/></button></header>
    <form className="react-form" onSubmit={submit}>
-    <label>Caption<textarea value={caption} minLength={6} maxLength={650} required placeholder="What did you love about this moment? #Arielle #NYC50" onChange={e=>setCaption(e.target.value)}/></label>
+    <div className="post-type" role="group" aria-label="Post type">
+     <button type="button" aria-pressed={!linked} onClick={()=>{setLinked(false);setError('');}}><Icon name="messages" size={17}/>Text</button>
+     <button type="button" aria-pressed={linked} onClick={()=>{setLinked(true);setError('');}}><Icon name="external" size={17}/>Instagram or TikTok</button>
+    </div>
+    <div className="write-post">
+     <div className="write-as"><Avatar profile={post?data.social.profiles?.[post.authorId]:data.social.myProfile} size="sm"/><strong>@{(post?data.social.profiles?.[post.authorId]:data.social.myProfile)?.handle||'fan'}</strong><small>{caption.length} / 650</small></div>
+     <textarea aria-label={linked?'Caption':'Post text'} dir="auto" value={caption} minLength={linked?6:1} maxLength={650} required placeholder={linked?'Write a caption for your post…':'What’s on your mind?'} onChange={e=>setCaption(e.target.value)}/>
+    </div>
+    {linked&&<>
     <p className="social-post-ownership-warning" id="social-post-ownership-warning">Please only add posts you've created here. If you're found to be in violation of this you may be banned from posting :(</p>
     <label>Instagram or TikTok post link<input type="url" aria-describedby="social-post-ownership-warning" required value={url} onChange={e=>setUrl(e.target.value)} placeholder="https://www.instagram.com/reel/..."/></label>
-    <label>Publish to<select value={category} onChange={e=>setCategory(e.target.value)}><option value="fan">Fan community</option><option value="fansite">Fansites (approved only)</option></select></label>
     <div className="social-compose-cover">
      <strong>Profile-grid thumbnail <span>optional</span></strong>
      <p>Choose a photo from your camera roll for the square on your profile grid. Your post in Social will continue to display the original Instagram or TikTok embed.</p>
@@ -335,8 +344,11 @@ export function Compose({close,post=null,onPublished}){
       </div>
      </div>
     </div>
-    <button className="action primary full" disabled={busy||uploading}>{busy?'Saving…':editing?'Save changes':'Publish post'}</button>
-    <p className="fineprint">The chosen thumbnail is used only on profile grids, not as a replacement for the Social feed embed.</p>
+    </>}
+    {(data.social.myProfile?.fansite||post?.category==='fansite')&&<label>Publish to<select value={category} onChange={e=>setCategory(e.target.value)}><option value="fan">Fan community</option><option value="fansite">Fansites</option></select></label>}
+    <p className="post-audience"><Icon name="community" size={16}/>Public · {category==='fansite'?'Fansites':'Fan community'}</p>
+    {error&&<p role="alert">{error}</p>}
+    <button className="action primary full" disabled={busy||uploading||caption.trim().length<(linked?6:1)||(linked&&!url.trim())}>{busy?'Saving…':editing?'Save changes':'Publish post'}</button>
    </form>
    {editing&&<button className="social-delete-post-button" type="button" onClick={()=>setConfirmDelete(true)} disabled={busy||deleting}>Delete post permanently</button>}
   </div>
@@ -361,7 +373,7 @@ function EmptyFeed({tab,query,onReset}){
  if(query.trim())return <Empty title="No matching posts" detail="Try a different hashtag or username." action={reset}/>;
  if(tab==='following')return <Empty title="No recent posts from people you follow" detail="Tap a username in the feed to follow a creator." action={reset}/>;
  if(tab==='fansites')return <Empty title="No recent fansite posts" action={reset}/>;
- return <Empty title="No posts yet" detail="Use New Post to share the first edit."/>;
+ return <Empty title="No posts yet" detail="Start a conversation with a text post or share your latest edit."/>;
 }
 
 export function SocialPage(){
@@ -375,6 +387,7 @@ export function SocialPage(){
   <h1 className="visually-hidden">Social</h1>
   <OfficialAndDiary/>
   <div className="social-feed-heading"><h2>Fan posts</h2>
+   {isFan(data.me)&&<button className="text-link find-fans-link" onClick={()=>navigate('messages','friends')}><Icon name="community" size={16}/>Find fans</button>}
    <button className="action primary" onClick={()=>data?.me?setCompose(true):navigate('profile')}><Icon name="plus" size={17}/> New Post</button>
   </div>
   <div className="social-search"><Icon name="community"/><input type="search" value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search hashtags or usernames" aria-label="Search Social posts"/>{query&&<button onClick={()=>setQuery('')} aria-label="Clear search"><Icon name="x" size={16}/></button>}</div>

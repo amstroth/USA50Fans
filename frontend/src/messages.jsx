@@ -2,6 +2,8 @@ import React,{useEffect,useRef,useState} from 'react';
 import {useApp} from './state';
 import {Avatar,Icon} from './ui';
 import {dateTime} from './api';
+import {FanChats,InboxHeader} from './fan-messages';
+import {isFan as hasFanAccess} from './fan-state';
 
 const stamp=value=>Date.parse(value||'')||0;
 function ChatLog({entries,empty='No messages yet ♡'}){
@@ -28,7 +30,7 @@ function useMessageActions(){
  return {busy,send};
 }
 function FanMessages(){
- const {data,navigate}=useApp(),[selected,setSelected]=useState(null),[query,setQuery]=useState(''),[draft,setDraft]=useState('');
+ const {data,navigate,routeDetail,setSelectedIdolId}=useApp(),[selected,setSelected]=useState(null),[query,setQuery]=useState(''),[draft,setDraft]=useState('');
  const mail=data?.messaging||{},me=data?.me,members=data?.members||[],pinned=mail.pinnedIds||[],unread=mail.unreadCounts||{};
  const {busy,send}=useMessageActions();
  function items(id){
@@ -57,11 +59,16 @@ function FanMessages(){
   setSelected(id);setDraft('');
   if(isFan&&!me.mustChangePassword&&Number(unread[id])>0)await send('/api/messages/mark-read',{idolId:id});
  }
+ useEffect(()=>{
+  if(!routeDetail?.startsWith('idol:'))return;
+  const id=routeDetail.slice(5);
+  if(members.some(member=>member.id===id))open(id);
+ },[routeDetail]);
  async function togglePin(id){if(!me)return navigate('profile');await send('/api/messages/pin',{idolId:id});}
  async function submit(e){e.preventDefault();if(!canReply||!draft.trim())return;const ok=await send('/api/messages/fan-reply',{postId:latest.id,text:draft.trim()},'Private reply sent ♡');if(ok)setDraft('');}
  return <div className={'react-msg-shell'+(chosen?' thread-open':'')}>
   <aside className="react-msg-inbox">
-   <header className="react-msg-inbox-head"><span className="eyebrow">USA50 FAN CLUB</span><h1>Messages ✦</h1><p>Official updates from your favorite idols</p></header>
+   <InboxHeader/>
    <label className="react-msg-search"><Icon name="community" size={18}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search idols" aria-label="Search idol conversations"/></label>
    <div className="react-msg-inbox-list">
     {shown.map((m,i)=><React.Fragment key={m.id}>
@@ -81,7 +88,7 @@ function FanMessages(){
   <section className="react-msg-thread">
    {chosen?<><header className="react-msg-thread-head"><button type="button" className="react-msg-back" onClick={()=>setSelected(null)} aria-label="Back to inbox"><Icon name="back"/></button>
     <Avatar member={chosen} size="sm"/><div><strong>{chosen.name}</strong><small>{chosen.team} · Official idol messages</small></div>
-    <button className="react-msg-profile-link" onClick={()=>navigate('community')} title="Community"><Icon name="community" size={19}/></button>
+    <button className="react-msg-profile-link" onClick={()=>{setSelectedIdolId(chosen.id);navigate('idols',chosen.id);}} aria-label={'View '+chosen.name+' idol profile'}><Icon name="profile" size={19}/></button>
    </header>
    <ChatLog entries={chosen.items} empty={'No messages from '+chosen.name+' yet ♡'}/>
    <footer className="react-msg-compose"><p>Your replies are private to the idol. Demo subscription: no payment required.</p>
@@ -139,7 +146,9 @@ function StudioMessages(){
  </div>;
 }
 export function MessagesPage(){
- const {data,refresh}=useApp();
- useEffect(()=>{const task=window.setInterval(()=>{if(!document.hidden)refresh().catch(()=>{});},25000);return()=>window.clearInterval(task);},[refresh]);
+ const {data,refresh,routeDetail}=useApp();
+ const fanSection=hasFanAccess(data?.me)&&routeDetail&&!routeDetail.startsWith('idol:');
+ useEffect(()=>{if(fanSection)return;const task=window.setInterval(()=>{if(!document.hidden)refresh().catch(()=>{});},25000);return()=>window.clearInterval(task);},[refresh,fanSection]);
+ if(fanSection)return <FanChats section={routeDetail}/>;
  return data?.me?.role==='idol'||data?.me?.role==='admin'?<StudioMessages/>:<FanMessages/>;
 }

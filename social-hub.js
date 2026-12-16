@@ -44,11 +44,19 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
   }
   function approvedFansite(uid){return db.fansites.some(f=>f.userId===uid&&f.status==='approved');}
   function role(u){return u?.role||'fan';}
+  function defaultHandle(user){
+    const slug=String(user.displayName||'fan').toLowerCase().normalize('NFKD').replace(/[^a-z0-9_]+/g,'').slice(0,17)||'fan';
+    return slug+'_'+user.id.slice(0,4);
+  }
+  // Looking up a fan must not create a profile or return private account fields.
+  function identity(uid){
+    const user=account(uid),p=state.profiles[uid];
+    return {id:uid,displayName:user.displayName,handle:p?.handle||defaultHandle(user),avatarUrl:p?.avatarUrl||null};
+  }
   function profileFor(uid){
     const user=account(uid);if(!user)return null;
     if(!state.profiles[uid]){
-      const slug=String(user.displayName||'fan').toLowerCase().normalize('NFKD').replace(/[^a-z0-9_]+/g,'').slice(0,17)||'fan';
-      state.profiles[uid]={handle:slug+'_'+uid.slice(0,4),bio:'Sharing my USA50 fan moments ♡',xp:0,createdAt:now()};
+      state.profiles[uid]={handle:defaultHandle(user),bio:'Sharing my USA50 fan moments ♡',xp:0,createdAt:now()};
       save();
     }
     const profile=state.profiles[uid];
@@ -298,7 +306,7 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
     const media=p.repostOf?state.posts.find(x=>x.id===p.repostOf&&!x.hidden)||p:p;
     if(media.embedKind==='link'&&media.platform==='TikTok')await resolveTikTokShort(media);
     // A player only needs the numeric ID. Avoid blocking playback on image caching.
-    if(!playerOnly&&mediaDir)await refreshPreview(media);
+    if(!playerOnly&&mediaDir&&media.url)await refreshPreview(media);
     return {postId:p.id,embedId:media.embedId||null,embedKind:media.embedKind,platform:media.platform,url:media.url,thumbnailUrl:pictureUrl(p)};
   }
   function requireFan(req,res){
@@ -402,18 +410,27 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
       removedPostXP:main.base,removedVoteXP:main.votes,removedHeartXP:main.heartXP,
       removedFanXP:Math.max(0,main.total),postId:post.id};
   }
+  function content(data,post=null){
+    const caption=typeof data.caption==='string'?data.caption.trim():'';
+    const url=Object.hasOwn(data,'url')?data.url:post?.url;
+    if(url!=null&&typeof url!=='string')return {error:'Invalid post link.'};
+    const linked=Boolean(url?.trim());
+    if(caption.length<(linked?6:1)||caption.length>650)return {error:linked?'Add a description between 6 and 650 characters.':'Write a post of 1 to 650 characters.'};
+    if(!linked&&Object.hasOwn(data,'thumbnailDataUrl'))return {error:'Text posts do not have a cover image.'};
+    const source=linked?sourceUrl(url):{url:null,platform:'Text',embedKind:'text',embedId:null};
+    if(!source)return {error:'Use a public TikTok or Instagram post link.'};
+    return {caption,source,category:data.category==='fansite'?'fansite':'fan'};
+  }
   async function handlePost(req,res,ep,data){
     if(!ep.startsWith('/api/social/'))return false;
     const u=requireFan(req,res);if(!u)return true;
-    const text=field=>bodyText(data[field],650);
     if(ep==='/api/social/post'){
       if(state.bans[u.id])return fail(res,403,'Social posting is currently suspended.'),true;
       if(!['fan','idol','admin'].includes(role(u)))return fail(res,403,'Posting is unavailable.'),true;
-      const caption=text('caption'),source=sourceUrl(data.url),category=data.category==='fansite'?'fansite':'fan';
-      if(caption.length<6||caption.length>650)return fail(res,400,'Add a description between 6 and 650 characters.'),true;
-      if(!source)return fail(res,400,'Use a TikTok video, TikTok Share link, or Instagram post/Reel link.'),true;
+      const {caption,source,category,error}=content(data);
+      if(error)return fail(res,400,error),true;
       if(category==='fansite'&&!approvedFansite(u.id))return fail(res,403,'Fansite publishing requires management approval.'),true;
-      if(state.posts.some(p=>p.authorId===u.id&&p.url===source.url&&!p.hidden))return fail(res,409,'You already shared this post.'),true;
+      if(source.url&&state.posts.some(p=>p.authorId===u.id&&p.url===source.url&&!p.hidden))return fail(res,409,'You already shared this post.'),true;
       const day=now().slice(0,10);
       if(fanPostLimitReached(u,day))return fail(res,429,FAN_DAILY_POST_LIMIT_MESSAGE),true;
       if(data.hideThumbnail===true&&Object.hasOwn(data,'thumbnailDataUrl'))return fail(res,400,'Choose either a thumbnail or its removal.'),true;
@@ -449,12 +466,11 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
       if(!post)return fail(res,404,'Post not found.'),true;
       if(post.authorId!==u.id&&role(u)!=='admin')return fail(res,403,'Only the author or management can edit this post.'),true;
       // Retain engagement and social identity; cover affects the profile grid only.
-      const caption=text('caption'),source=sourceUrl(data.url||post.url);
-      const category=data.category==='fansite'?'fansite':'fan';
-      if(caption.length<6||caption.length>650)return fail(res,400,'Add a description between 6 and 650 characters.'),true;
-      if(!source)return fail(res,400,'Use a public TikTok or Instagram post link.'),true;
+      if(state.bans[u.id])return fail(res,403,'Social posting is currently suspended.'),true;
+      const {caption,source,category,error}=content(data,post);
+      if(error)return fail(res,400,error),true;
       if(category==='fansite'&&!approvedFansite(post.authorId))return fail(res,403,'Fansite publishing requires approval.'),true;
-      if(state.posts.some(p=>p.id!==post.id&&p.authorId===post.authorId&&p.url===source.url&&!p.hidden))
+      if(source.url&&state.posts.some(p=>p.id!==post.id&&p.authorId===post.authorId&&p.url===source.url&&!p.hidden))
         return fail(res,409,'This account already shared that post.'),true;
       const changingUrl=post.url!==source.url;
       const removeCover=data.clearThumbnail===true||data.hideThumbnail===true;
@@ -478,6 +494,7 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
       const post=state.posts.find(p=>p.id===String(data.postId||'')&&!p.hidden);
       if(!post)return fail(res,404,'Post not found.'),true;
       if(post.authorId!==u.id&&role(u)!=='admin')return fail(res,403,'Only the post author or management can update its image.'),true;
+      if(!post.url)return fail(res,400,'Text posts do not have a cover image.'),true;
       try{saveImageFromData(post,data.thumbnailDataUrl);post.thumbnailManual=true;delete post.thumbnailHidden;}catch(err){return fail(res,400,err.message),true;}
       save();return json(res,200,{ok:true,postId:post.id,thumbnailUrl:pictureUrl(post)}),true;
     }
@@ -590,6 +607,7 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
       save();return json(res,200,{ok:true,saved:p.savedPostIds.includes(post.id)}),true;
     }
     if(ep==='/api/social/repost'){
+      if(state.bans[u.id])return fail(res,403,'Social posting is currently suspended.'),true;
       const original=state.posts.find(p=>p.id===data.postId&&!p.hidden);
       if(!original)return fail(res,404,'Post not found.'),true;
       if(original.authorId===u.id)return fail(res,400,'You cannot repost your own post.'),true;
@@ -638,5 +656,5 @@ module.exports=function makeSocial({db,save,id,bodyText,now,json,fail,userFrom,d
     }
     return fail(res,404,'Unknown social endpoint.'),true;
   }
-  return {info,handlePost,resolveEmbed,serveThumbnail,commentsFor};
+  return {info,identity,fanProfile:(uid,viewer)=>publicProfile(uid,viewer,ranks()),handlePost,resolveEmbed,serveThumbnail,commentsFor};
 };

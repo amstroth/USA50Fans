@@ -1,6 +1,6 @@
 import React,{useEffect,useState} from 'react';
 import {useApp} from './state';
-import {Icon} from './ui';
+import {Avatar,Icon,VerifiedStar} from './ui';
 import {CropPhoto,preparePhoto,PROFILE_IMAGE_ACCEPT} from './photo-crop';
 
 const SIGNS=['','Aries','Taurus','Gemini','Cancer','Leo','Virgo','Libra','Scorpio','Sagittarius','Capricorn','Aquarius','Pisces'];
@@ -12,27 +12,6 @@ function readableBirthday(value){
  const date=new Date(Date.UTC(2024,Number(m[1])-1,Number(m[2])));
  return date.toLocaleDateString('en-US',{month:'long',day:'numeric',timeZone:'UTC'});
 }
-function profileImage(file){
- return new Promise((resolve,reject)=>{
-  if(!file||!/^image\/(jpeg|png|webp)$/.test(file.type)||file.size>15_000_000)
-   return reject(Error('Choose a JPEG, PNG or WebP photo under 15 MB.'));
-  const url=URL.createObjectURL(file),img=new Image();
-  img.onerror=()=>{URL.revokeObjectURL(url);reject(Error('The selected image could not be opened.'));};
-  img.onload=()=>{
-   try{
-    const scale=Math.min(1,1200/img.width,1600/img.height),canvas=document.createElement('canvas');
-    canvas.width=Math.round(img.width*scale);canvas.height=Math.round(img.height*scale);
-    canvas.getContext('2d').drawImage(img,0,0,canvas.width,canvas.height);
-    URL.revokeObjectURL(url);
-    const image=canvas.toDataURL('image/jpeg',.77);
-    if(image.length>1950000)return reject(Error('The portrait is too large after compression. Choose a smaller image.'));
-    resolve(image);
-   }catch(e){URL.revokeObjectURL(url);reject(e);}
-  };
-  img.src=url;
- });
-}
-
 function PhotoManager({member,kind,onCrop}){
  const {data,run,message}=useApp(),[busy,setBusy]=useState(false),[dragged,setDragged]=useState(null);
  const profile=data?.idolProfiles?.[member.id]||BLANK;
@@ -156,102 +135,98 @@ function IdolEditor({member,profile,close}){
  </div>;
 }
 function InfoRow({label,children}){
- if(children===undefined||children===null||children==='')return null;
- return <div className="idol-layout-row"><span>{label}</span><strong>{children}</strong></div>;
+ return children?<div><dt>{label}</dt><dd>{children}</dd></div>:null;
+}
+function Gallery({member,profile}){
+ const [slide,setSlide]=useState(0),[failed,setFailed]=useState(false);
+ const photos=profile.gallery?.length?profile.gallery.map(p=>p.url):
+  [profile.photoUrl||member.avatarUrl||(member.id==='arielle'?'/assets/portraits/arielle_real.webp':null)].filter(Boolean);
+ const index=slide<photos.length?slide:0;
+ function select(i){setSlide((i+photos.length)%photos.length);setFailed(false);}
+ useEffect(()=>setFailed(false),[photos[index]]);
+ if(!photos.length)return null;
+ return <section className="idol-gallery" aria-label={member.name+' photo gallery'}>
+  <div className="idol-feature">
+   {!failed?<img src={photos[index]} alt={member.name+' · official photo '+(index+1)} onError={()=>setFailed(true)}/>:<span>Photo unavailable</span>}
+   <div className="photo-label">Photo gallery{photos.length>1&&<span aria-live="polite">{index+1} / {photos.length}</span>}</div>
+   {photos.length>1&&<>
+    <button type="button" aria-label="Previous gallery photo" onClick={()=>select(index-1)}><Icon name="chevron"/></button>
+    <button type="button" aria-label="Next gallery photo" onClick={()=>select(index+1)}><Icon name="chevron"/></button>
+   </>}
+  </div>
+  {photos.length>1&&<div className="idol-thumbnails">{photos.map((src,i)=><button type="button" key={src+i} aria-pressed={i===index} onClick={()=>select(i)} aria-label={'Show photo '+(i+1)}><img src={src} alt=""/></button>)}</div>}
+ </section>;
 }
 export function MeetIdolsPage(){
- const {data,selectedIdolId,setSelectedIdolId}=useApp();
- const members=data?.members||[],profiles=data?.idolProfiles||{},me=data?.me;
- const [expanded,setExpanded]=useState('NYC50'),[edit,setEdit]=useState(false),[slide,setSlide]=useState(0),[photoFailed,setPhotoFailed]=useState(false);
- const active=members.find(m=>m.id===selectedIdolId)||members[0];
- const profile=active?profiles[active.id]||BLANK:BLANK;
- const gallery=profile.gallery||[],rounds=profile.circleGallery||[];
- const slides=gallery.length?gallery.map(p=>p.url):
-  [profile.photoUrl||(active?.id==='arielle'?'/assets/portraits/arielle_real.webp':null)].filter(Boolean);
- const current=slides[slide]||slides[0]||null;
- const circle=profile.circlePhotoUrl||rounds[0]?.url||profile.photoUrl||slides[0]||null;
- const canEdit=Boolean(me&&!me.mustChangePassword&&(me.role==='admin'||(me.role==='idol'&&me.idolId===active?.id)));
- useEffect(()=>{if(active)setExpanded(active.team);setSlide(0);setPhotoFailed(false);},[active?.id]);
- useEffect(()=>{if(slide>=slides.length)setSlide(0);},[slides.length,slide]);
- function select(id){setSelectedIdolId(id);setSlide(0);setPhotoFailed(false);}
- function turn(n){if(slides.length)setSlide(i=>(i+n+slides.length)%slides.length);}
- const zodiac=profile.zodiac||{};
- const hasZodiac=Boolean(zodiac.sun||zodiac.moon||zodiac.rising);
- return <main className="view idol-directory-page">
-  <div className="idol-directory-shell">
-   <nav className="idol-directory-nav" aria-label="Choose an idol">
-    <div className="idol-directory-nav-title"><span>USA50</span><small>MEET THE IDOLS</small></div>
-    {['NYC50','LA50'].map(team=><div key={team} className="idol-nav-team">
-     <button className={'idol-team-toggle'+(expanded===team?' expanded':'')} onClick={()=>setExpanded(g=>g===team?'':team)} aria-expanded={expanded===team}>
-      <strong>{team}</strong><Icon name="chevron" size={18}/></button>
-     {expanded===team&&<div className="idol-nav-members">{members.filter(m=>m.team===team).map(member=><button key={member.id} className={member.id===active?.id?'chosen':''} onClick={()=>select(member.id)} aria-current={member.id===active?.id?'true':undefined}>{member.name}</button>)}</div>}
-    </div>)}
-   </nav>
-   {active&&<div className="idol-directory-content idol-editorial-content">
-    <header className="idol-directory-intro">
-     <div><span className="eyebrow">USA50 / {active.team} / MEMBER PROFILE</span><h1>Meet {active.name}</h1></div>
-     {canEdit&&<button className="action secondary" onClick={()=>setEdit(true)}><Icon name="settings" size={15}/> Edit member profile</button>}
-    </header>
-    <section className="idol-editorial-layout" aria-label={active.name+' official biography'}>
-     <div className="idol-editorial-left">
-      <div className="idol-editorial-main-image">
-       {current&&!photoFailed?<img src={current} alt={active.name+' photo '+(slide+1)} onError={()=>setPhotoFailed(true)}/>:
-        <div className="idol-empty-photo"><span>✧</span><strong>{active.name}</strong><small>Official gallery photo coming soon</small></div>}
-       {slides.length>1&&<><button type="button" className="idol-editorial-slide prev" onClick={()=>{turn(-1);setPhotoFailed(false);}} aria-label="Previous gallery photo">‹</button>
-        <button type="button" className="idol-editorial-slide next" onClick={()=>{turn(1);setPhotoFailed(false);}} aria-label="Next gallery photo">›</button>
-        <span className="idol-editorial-counter">{slide+1} / {slides.length}</span></>}
-      </div>
-      {slides.length>1&&<div className="idol-editorial-filmstrip">{slides.map((src,i)=><button type="button" key={src+i} className={i===slide?'active':''} onClick={()=>{setSlide(i);setPhotoFailed(false);}} aria-label={'Show photo '+(i+1)}><img src={src} alt=""/></button>)}</div>}
-     </div>
-     <div className="idol-editorial-right">
-      <div className="idol-editorial-name">
-       <div className="idol-editorial-title-row">
-        <div className="idol-editorial-avatar">{circle?<img src={circle} alt={active.name+' round portrait'}/>:<span>✦</span>}</div>
-        <div className="idol-editorial-title">
-         <h2>{active.name.toUpperCase()}</h2>
-         <span className="idol-editorial-team">{active.team} ✦ USA50</span>
-        </div>
-       </div>
-      </div>
-      <div className="idol-editorial-columns">
-       <section className="idol-editorial-stat">
-        <h3>profile:</h3>
-        <InfoRow label="BIRTHDAY">{readableBirthday(profile.birthday)}</InfoRow>
-        <InfoRow label="MBTI">{profile.mbti}</InfoRow>
-        <InfoRow label="HEIGHT">{profile.height}</InfoRow>
-        <InfoRow label="BORN IN">{[profile.bornCity,profile.bornState].filter(Boolean).join(', ')}</InfoRow>
-        {profile.favoriteColors?.length>0&&<div className="idol-editorial-colors"><small>FAVORITE COLORS</small>
-         <div className="idol-editorial-color-row">{profile.favoriteColors.map((color,i)=>
-          <span className="idol-editorial-color-choice" key={i}><i style={{backgroundColor:color.color}}/><span>{color.name}</span></span>)}</div>
-        </div>}
-        {hasZodiac&&<div className="idol-editorial-zodiac"><h4>Zodiac</h4>
-         <div className="idol-zodiac-triangle">
-          {zodiac.sun&&<div className="idol-zodiac-sun" title="Sun sign"><span aria-hidden="true">☀️</span><strong>{zodiac.sun}</strong></div>}
-          {(zodiac.moon||zodiac.rising)&&<div className="idol-zodiac-base">
-           {zodiac.moon&&<div title="Moon sign"><span aria-hidden="true">🌙</span><strong>{zodiac.moon}</strong></div>}
-           {zodiac.rising&&<div title="Rising sign"><span aria-hidden="true">🌅</span><strong>{zodiac.rising}</strong></div>}
-          </div>}
-         </div>
-        </div>}
-       </section>
-       <section className="idol-editorial-facts">
-        <h3>facts:</h3>
-        {profile.quote&&<div className="idol-fact-entry"><strong>Favorite quote</strong><p>“{profile.quote}”</p></div>}
-        {profile.yearGoal&&<div className="idol-fact-entry"><strong>This year's goal</strong><p>{profile.yearGoal}</p></div>}
-        {profile.idolGoal&&<div className="idol-fact-entry"><strong>Goal as an idol</strong><p>{profile.idolGoal}</p></div>}
-        {!profile.quote&&!profile.yearGoal&&!profile.idolGoal&&<p className="idol-editorial-empty">More about {active.name} will appear when they share it.</p>}
-        <h3 className="idol-editorial-more-heading">more:</h3>
-        <div className="idol-editorial-more">
-         {rounds.length>0?rounds.slice(0,4).map((p,i)=><img key={p.id} src={p.url} alt={active.name+' circular photo '+(i+1)}/>):
-          gallery.slice(0,4).map((p,i)=><button key={p.id} type="button" onClick={()=>{setSlide(i);setPhotoFailed(false);}} aria-label={'Show gallery photo '+(i+1)}><img src={p.url} alt=""/></button>)}
-         {!gallery.length&&!rounds.length&&<span className="idol-editorial-empty">More photos coming soon</span>}
-        </div>
-       </section>
-      </div>
-     </div>
-    </section>
-   </div>}
+ const {data,routeDetail,navigate,selectedIdolId,setSelectedIdolId,setSelectedProfile}=useApp();
+ const members=data?.members||[],me=data?.me;
+ const [edit,setEdit]=useState(false);
+ const active=members.find(m=>m.id===(routeDetail||selectedIdolId))||members[0];
+ useEffect(()=>{setEdit(false);},[active?.id]);
+ if(!active)return <p>No idol profiles available.</p>;
+ const profile=data.idolProfiles?.[active.id]||BLANK,zodiac=profile.zodiac||{};
+ const social=Object.values(data.social?.profiles||{}).find(p=>p?.verifiedIdol&&p.idolId===active.id);
+ const canEdit=me&&!me.mustChangePassword&&(me.role==='admin'||(me.role==='idol'&&me.idolId===active.id));
+ const showMessages=!me||(me.role||'fan')==='fan';
+ const hasPhoto=profile.gallery?.length||profile.photoUrl||active.avatarUrl||active.id==='arielle';
+ const hometown=[profile.bornCity,profile.bornState].filter(Boolean).join(', ');
+ const entry=data.officialDiary?.diaries?.find(e=>e.authorId===social?.id||e.author?.trim().toLowerCase()===active.name.toLowerCase());
+ const hasBio=profile.birthday||profile.mbti||profile.height||hometown||profile.favoriteColors?.length;
+ const hasZodiac=zodiac.sun||zodiac.moon||zodiac.rising;
+ const hasGoals=profile.quote||profile.yearGoal||profile.idolGoal;
+ function select(member){if(member){setSelectedIdolId(member.id);navigate('idols',member.id);}}
+ return <main className="view idol-directory">
+  <div className="idol-heading">
+   <h1>Idol profiles</h1>
+   <nav aria-label="Choose team">{[...new Set(members.map(m=>m.team))].map(team=>
+    <button key={team} aria-pressed={active.team===team} onClick={()=>{if(active.team!==team)select(members.find(m=>m.team===team));}}>{team}</button>)}</nav>
   </div>
-  {edit&&canEdit&&active&&<IdolEditor member={active} profile={profile} close={()=>setEdit(false)}/>}
+  <nav className="idol-picker" aria-label="Choose an idol">
+   {members.filter(m=>m.team===active.team).map(m=><button key={m.id} aria-current={active.id===m.id?'page':undefined} onClick={()=>select(m)}>
+    <Avatar member={m} size="sm"/><span>{m.name}</span></button>)}
+  </nav>
+  <article className={'idol-biography'+(hasPhoto?' with-photo':'')} aria-label={active.name+' official biography'}>
+   <header className="official-identity">
+    <div className="official-portrait"><Avatar member={{...active,avatarUrl:profile.circlePhotoUrl||active.avatarUrl||profile.gallery?.[0]?.url||profile.photoUrl}} profile={social} size="xl"/></div>
+    <div className="official-person">
+     <span className="eyebrow">Official idol profile</span>
+     <h2>{active.name} <VerifiedStar profile={{verifiedIdol:true}}/></h2>
+     <p>{active.team} · USA50{social&&' · @'+social.handle}</p>
+    </div>
+    {social&&<div className="oshi-total"><strong>{social.oshiCount||0}</strong><span>Oshi fans</span></div>}
+    <div className="official-profile-links">
+     {showMessages&&<button className="action primary" onClick={()=>navigate('messages','idol:'+active.id)}><Icon name="messages" size={16}/>Idol messages</button>}
+     {social&&<button className="action secondary" onClick={()=>{navigate('profile');setSelectedProfile(social.id);}}><Icon name="community" size={16}/>Social profile</button>}
+     {entry&&<button className="action secondary" onClick={()=>navigate('diary',entry.id)}><Icon name="collection" size={15}/>Diary</button>}
+     {canEdit&&<button className="action secondary" onClick={()=>setEdit(true)}><Icon name="settings" size={15}/>Edit biography</button>}
+    </div>
+   </header>
+   <Gallery key={active.id} member={active} profile={profile}/>
+   <div className="idol-info">
+    <section>
+     <h3>About {active.name}</h3>
+     {social?.bio&&social.bio!=='Sharing my USA50 fan moments ♡'&&<p>{social.bio}</p>}
+     <dl>
+      <InfoRow label="Team">{active.team}</InfoRow>
+      <InfoRow label="Birthday">{readableBirthday(profile.birthday)}</InfoRow>
+      <InfoRow label="Personality (MBTI)">{profile.mbti}</InfoRow>
+      <InfoRow label="Height">{profile.height}</InfoRow>
+      <InfoRow label="Birthplace">{hometown}</InfoRow>
+      {profile.favoriteColors?.length>0&&<InfoRow label="Favorite colors"><span className="idol-colors">{profile.favoriteColors.map((color,i)=><span key={i}><i style={{background:color.color}}/>{color.name||color.color}</span>)}</span></InfoRow>}
+     </dl>
+     {!hasBio&&!hasGoals&&!hasZodiac&&<p>{active.name} hasn’t added a biography yet.</p>}
+    </section>
+    {hasZodiac&&<section><h3>Zodiac signs</h3><dl className="signs">
+     <InfoRow label="Sun sign">{zodiac.sun}</InfoRow><InfoRow label="Moon sign">{zodiac.moon}</InfoRow><InfoRow label="Rising sign">{zodiac.rising}</InfoRow>
+    </dl></section>}
+    {hasGoals&&<section><h3>In {active.name}’s words</h3>
+     {profile.quote&&<><h4>Favorite quote</h4><blockquote>“{profile.quote}”</blockquote></>}
+     {profile.yearGoal&&<><h4>This year’s goal</h4><p>{profile.yearGoal}</p></>}
+     {profile.idolGoal&&<><h4>Goal as an idol</h4><p>{profile.idolGoal}</p></>}
+    </section>}
+    {profile.circleGallery?.length>1&&<section><h3>Profile photos</h3><div className="idol-portraits">{profile.circleGallery.map((p,i)=><img key={p.id} src={p.url} alt={active.name+' portrait '+(i+1)}/>)}</div></section>}
+   </div>
+  </article>
+  {edit&&canEdit&&<IdolEditor key={active.id} member={active} profile={profile} close={()=>setEdit(false)}/>}
  </main>;
 }

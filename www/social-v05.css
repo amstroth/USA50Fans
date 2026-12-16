@@ -106,3 +106,6 @@
 .social-short-preview strong{font-size:15px}
 .social-short-preview small{color:#8d72a8}
 .social-short-icon{font-size:35px;color:#ae79d2}
+
+.social-caption{white-space:pre-wrap;overflow-wrap:anywhere}
+.usa50-profile-tile .usa50-text-tile{display:block;height:100%;padding:12px 10px 24px;white-space:pre-wrap;overflow-wrap:anywhere;overflow:hidden;font-size:14px;line-height:1.4;text-align:left;color:#533767;background:#faf2ff}

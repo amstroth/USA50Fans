@@ -44,6 +44,7 @@ function gallery(){
  a.name.localeCompare(b.name));
  const unread=ms.reduce((n,m)=>n+((msg().unreadCounts||{})[m.id]||0),0);
  return '<div class="im-gallery"><header class="im-gallery-head"><span class="eyebrow">USA50 FAN CLUB</span><h1>Messages <span>✦</span></h1><p>Official updates from your favorite idols</p>'+
+ (store.me&&(store.me.role||'fan')==='fan'?'<p><a class="text-btn" href="/react/#/messages/friends">Friends</a> · <a class="text-btn" href="/react/#/messages/chats">Fan chats</a></p>':'')+
  '<small class="im-badge">'+(unread?unread+' unread':'All caught up ♡')+'</small></header>'+
  '<label class="im-search">⌕ <input id="im-filter" type="search" placeholder="Search idols" value="'+e(searchTerm)+'" aria-label="Search messages"></label>'+
  (!store.me?'<p class="im-guest">Reading is free. <button class="text-btn" data-go="profile">Sign in</button> to pin favorites.</p>':'')+

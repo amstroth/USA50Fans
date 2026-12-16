@@ -479,61 +479,7 @@ body:has(.social-compose-modal,.profile-feed-overlay){overflow:hidden}
 
 }
 
-/* Meet the Idols — member sidebar, portrait stage and fan-facing biography. */
-.react-content:has(.idol-directory-page){width:100%;max-width:none;padding:0 0 96px}
-.idol-directory-page{width:100%}
-.idol-directory-shell{display:grid;grid-template-columns:190px minmax(0,1fr);gap:0;min-height:calc(100vh - 75px);background:#fffcff}
-.idol-directory-nav{align-self:stretch;background:#fff2f8;border-right:1px solid #f3e0ec;padding:0 0 20px}
-.idol-directory-nav-title{display:grid;gap:4px;padding:23px 18px 26px;background:#f8dce9}
-.idol-directory-nav-title span{font-size:21px;font-weight:900;letter-spacing:-.9px;color:#825181}
-.idol-directory-nav-title small{font-size:9px;font-weight:850;letter-spacing:1.8px;color:#aa6c94}
-.idol-nav-team{border-bottom:1px solid #f4dbea}
-.idol-team-toggle{width:100%;padding:18px 16px;background:#f5a6c6;border:0;color:#613d6d;font-size:16px;display:flex;justify-content:space-between;align-items:center}
-.idol-team-toggle svg{transition:transform .2s}
-.idol-team-toggle.expanded svg{transform:rotate(90deg)}
-.idol-team-toggle:focus-visible,.idol-nav-members button:focus-visible{outline:2px solid #b65ea6;outline-offset:-2px}
-.idol-nav-members{display:flex;flex-direction:column;background:#fff0f6}
-.idol-nav-members button{width:100%;border:0;border-bottom:1px solid #f9dfeb;text-align:left;background:transparent;padding:16px 18px;font-size:14px;color:#784e7d;white-space:normal}
-.idol-nav-members button:hover{background:#ffe0ed}
-.idol-nav-members button.chosen{background:linear-gradient(100deg,#ffc4da,#f8d8e9);font-weight:850;box-shadow:inset 4px 0 #e567a5;color:#773c76}
-.idol-directory-content{min-width:0;margin:0 auto;width:min(100%,1050px);padding:31px clamp(18px,4vw,59px) 65px}
-.idol-directory-intro{display:flex;align-items:center;flex-wrap:wrap;gap:7px 12px;margin:0 0 24px}
-.idol-directory-intro .eyebrow{flex-basis:100%}
-.idol-directory-intro h1{flex:1;margin:0;font-size:clamp(27px,3.5vw,41px)}
-.idol-directory-intro .action{margin-left:auto}
-.idol-profile-stage{display:grid;grid-template-columns:minmax(50px,1fr) minmax(0,410px) minmax(50px,1fr);gap:10px;align-items:center;justify-content:center;margin:5px auto 22px;max-width:780px}
-.idol-stage-arrow{display:grid;place-items:center;justify-self:center;width:50px;height:65px;border:0;border-radius:17px;background:transparent;color:#9664a1;transition:background .15s,transform .15s}
-.idol-stage-arrow:hover{background:#f7e5f4;transform:scale(1.07)}
-.idol-stage-arrow:focus-visible{outline:2px solid #a364aa}
-.idol-center-profile{min-width:0;text-align:center}
-.idol-feature-photo{width:100%;aspect-ratio:4/5;display:grid;place-items:center;background:linear-gradient(145deg,#f2d9e9,#d4c4e8);border:1px solid #fff;box-shadow:0 12px 38px #9c75b929;overflow:hidden;border-radius:15px}
-.idol-feature-photo img{width:100%;height:100%;object-fit:cover;object-position:50% 18%;display:block}
-.idol-empty-photo{display:grid;place-items:center;gap:13px;padding:15px;color:#99749e}
-.idol-empty-photo>span{font-size:65px;color:#fff}
-.idol-empty-photo strong{font:italic 27px Georgia,serif}
-.idol-empty-photo small{font-size:11px}
-.idol-portrait-caption{margin:18px auto 0}
-.idol-portrait-caption h2{margin:0 0 4px;font-size:31px;color:#664377}
-.idol-portrait-caption span{font-size:12px;letter-spacing:1px;color:#a581ae;font-weight:800}
-.idol-bio-sections{max-width:840px;margin:0 auto;display:grid;gap:15px}
-.idol-bio-panel{padding:25px clamp(17px,3vw,30px);border:1px solid #f5e9f5;background:#fff;border-radius:18px;box-shadow:0 7px 25px #b68fbc12}
-.idol-bio-panel h3{font:italic 26px Georgia,serif;margin:0 0 21px;color:#7b4e86}
-.idol-bio-panel h3 span{color:#dd85b5}
-.idol-facts-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:21px 25px}
-.idol-fact{min-width:0;display:grid;gap:7px}
-.idol-fact>span,.idol-goal>span{font-size:10px;letter-spacing:1.5px;font-weight:900;color:#ba78a9;text-transform:uppercase}
-.idol-fact strong{font-size:15px;overflow-wrap:anywhere;color:#63476e}
-.idol-favorite-colors{grid-column:1/-1}
-.idol-color-chips{display:flex;gap:10px;flex-wrap:wrap}
-.idol-color-chip{display:inline-flex;gap:8px;align-items:center;border:1px solid #ecd8ed;border-radius:99px;padding:7px 11px;font-size:12px;font-weight:750;color:#755888;background:#fcf8fe}
-.idol-color-chip i{width:19px;height:19px;display:block;border-radius:50%;border:1px solid #a18ea5;flex:0 0 auto}
-.idol-bio-empty{margin:0;color:#a088aa;font-size:13px}
-.idol-bio-quote{text-align:center;border-radius:18px;background:linear-gradient(110deg,#f9dce9,#f0def4);padding:29px 24px;color:#855784}
-.idol-bio-quote>span{font-size:10px;letter-spacing:2px;font-weight:850}
-.idol-bio-quote blockquote{margin:15px 0 0;font:italic 24px/1.55 Georgia,serif;white-space:pre-wrap;overflow-wrap:anywhere}
-.idol-goal+.idol-goal{border-top:1px solid #f3e5ef;margin-top:16px;padding-top:16px}
-.idol-goal p{font-size:14px;color:#73597f;margin:8px 0 0;white-space:pre-wrap;overflow-wrap:anywhere}
-.idol-editor{max-width:640px}
+/* Official biography editor */
 .idol-editor .react-form{gap:17px}
 .idol-editor-photo{width:min(100%,210px);max-height:270px;object-fit:contain;border-radius:14px;background:#f0e7ef}
 .idol-form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:13px}
@@ -544,90 +490,13 @@ body:has(.social-compose-modal,.profile-feed-overlay){overflow:hidden}
 .idol-color-editor input[type=color]{width:53px;min-width:53px;height:45px;padding:4px;border:1px solid #dbcce0;background:#fff;border-radius:10px}
 .idol-color-editor input:not([type=color]){min-width:0;flex:1}
 .idol-color-editor button{border:0;background:#f6e8f4;border-radius:10px;padding:9px;color:#815591}
-@media(max-width:950px){.idol-directory-shell{grid-template-columns:155px minmax(0,1fr)}.idol-nav-members button{padding:14px 12px}}
-@media(max-width:750px){
- .react-content:has(.idol-directory-page){padding:0 0 95px}
- .idol-directory-shell{display:block;min-height:calc(100dvh - 130px)}
- .idol-directory-nav{border-right:0;border-bottom:1px solid #f4deee;padding:0;display:flex;align-items:stretch;overflow-x:auto;gap:0}
- .idol-directory-nav-title{flex:0 0 92px;min-height:64px;padding:15px 8px}
- .idol-directory-nav-title span{font-size:15px}
- .idol-directory-nav-title small{font-size:8px;letter-spacing:.6px}
- .idol-nav-team{flex:0 0 auto;min-width:120px;border-bottom:0;border-right:1px solid #f7d7e6}
- .idol-team-toggle{font-size:12px;padding:15px 10px;min-height:64px}
- .idol-nav-members{position:absolute;z-index:25;min-width:135px;box-shadow:0 13px 23px #8b4c7b30;border-radius:0 0 12px 12px}
- .idol-nav-members button{padding:11px 14px;font-size:12px}
- .idol-directory-content{padding:22px 15px 40px}
- .idol-directory-intro{margin-bottom:14px}
- .idol-directory-intro h1{font-size:27px}
- .idol-profile-stage{grid-template-columns:42px minmax(0,360px) 42px;gap:3px}
- .idol-stage-arrow{width:39px}
- .idol-portrait-caption h2{font-size:26px}
- .idol-bio-panel{padding:20px 16px}
- .idol-facts-grid{gap:17px 12px}
- .idol-form-grid{grid-template-columns:1fr}
-}
-@media(max-width:430px){.idol-profile-stage{grid-template-columns:31px minmax(0,1fr) 31px}.idol-stage-arrow{width:30px}.idol-stage-arrow svg{width:22px}.idol-facts-grid{grid-template-columns:1fr}.idol-portrait-caption h2{font-size:24px}}
+@media(max-width:750px){.idol-form-grid{grid-template-columns:1fr}}
 /* Thumbnail repair is isolated to the profile grid; Social feed remains unchanged. */
 .profile-post-tile{position:relative;min-width:0;width:100%;aspect-ratio:1/1;overflow:hidden;background:#eedbed}
 .profile-post-grid .profile-post-tile .profile-post-open{width:100%;height:100%;aspect-ratio:auto;display:block}
 .profile-cover-edit{position:absolute;z-index:2;right:6px;top:6px;display:inline-flex;align-items:center;gap:4px;background:#fffefa;color:#77528f;font-size:10px;font-weight:850;border-radius:999px;padding:6px 9px;box-shadow:0 3px 10px #53304d38;cursor:pointer}
 .profile-cover-edit input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
 .profile-cover-edit:focus-within{outline:2px solid #985bc1;outline-offset:2px}
-
-/* Editorial member profiles inspired by the user's two-page idol biography sheet. */
-.react-content:has(.idol-editorial-content){width:100%;max-width:none;padding:0 0 85px}
-.idol-editorial-content{max-width:1350px!important;width:100%;padding:26px clamp(16px,3vw,50px) 64px;background:#f6f4f5}
-.idol-editorial-content .idol-directory-intro{margin-bottom:14px;gap:12px}
-.idol-editorial-content .idol-directory-intro h1{font-size:clamp(25px,3vw,36px);margin-top:2px}
-.idol-editorial-layout{display:grid;grid-template-columns:minmax(0,44%) minmax(0,56%);min-height:590px;background:#ecebed;border:1px solid #e0dade;overflow:hidden;box-shadow:0 14px 35px #544c551c}
-.idol-editorial-left{position:relative;min-width:0;background:#dedbdd;display:flex;flex-direction:column}
-.idol-editorial-main-image{position:relative;aspect-ratio:3/4;min-height:480px;flex:1;background:#d6d0d6;display:grid;place-items:center;overflow:hidden}
-.idol-editorial-main-image>img{height:100%;width:100%;position:absolute;inset:0;object-fit:cover;object-position:50% 24%;max-width:none}
-.idol-editorial-slide{position:absolute;z-index:2;top:50%;transform:translateY(-50%);background:#fffbee;border:1px solid #ffffffa0;border-radius:50%;width:39px;height:39px;font-size:37px;line-height:27px;display:grid;place-items:center;color:#674b6d;box-shadow:0 4px 14px #28202a35}
-.idol-editorial-slide.prev{left:9px}.idol-editorial-slide.next{right:9px}
-.idol-editorial-slide:hover{background:#f8d5e6}
-.idol-editorial-counter{position:absolute;bottom:9px;right:12px;z-index:2;border-radius:99px;background:#28202a9b;color:#fff;padding:5px 11px;font-size:11px;letter-spacing:1px}
-.idol-editorial-filmstrip{display:flex;gap:8px;align-items:center;overflow-x:auto;padding:9px;background:#eee9ec}
-.idol-editorial-filmstrip button{flex:0 0 66px;height:58px;background:#fff;border:2px solid transparent;border-radius:5px;overflow:hidden;padding:0}
-.idol-editorial-filmstrip button.active{border-color:#a6608c}
-.idol-editorial-filmstrip img{width:100%;height:100%;display:block;object-fit:cover}
-.idol-editorial-right{min-width:0;padding:18px clamp(14px,2vw,34px) 22px;display:flex;flex-direction:column}
-.idol-editorial-name{min-height:185px;border-bottom:2px solid #d6cbd1;position:relative}
-.idol-editorial-overline{font:italic clamp(17px,2.4vw,33px) Georgia,serif;letter-spacing:-1px;color:#222;display:block}
-.idol-editorial-title-row{display:flex;align-items:center;justify-content:space-between;gap:12px}
-.idol-editorial-title{min-width:0;position:relative;padding-left:15px}
-.idol-editorial-title h2{color:#474246;font-family:Georgia,'Times New Roman',serif;font-weight:400;letter-spacing:1.2px;font-size:clamp(23px,4.1vw,53px);margin:7px 0 5px;overflow-wrap:anywhere;line-height:1.08}
-.idol-editorial-quote-mark{position:absolute;top:-20px;left:0;color:#b4aeb4;font:60px Georgia,serif}
-.idol-editorial-avatar{flex:0 0 clamp(70px,10vw,125px);width:clamp(70px,10vw,125px);height:clamp(70px,10vw,125px);overflow:hidden;border:4px solid #fff;border-radius:50%;box-shadow:0 2px 6px #7266754d;background:#e5d0df;display:grid;place-items:center}
-.idol-editorial-avatar img{width:100%;height:100%;object-fit:cover;object-position:50% 50%;display:block}
-.idol-editorial-avatar>span{font-size:35px;color:#ac8eb4}
-.idol-editorial-team{display:block;max-width:170px;text-align:center;margin:4px 0 15px auto;border-radius:3px;background:#b0789e;color:white;padding:5px 10px;letter-spacing:2px;font-weight:700;text-transform:uppercase;font-size:10px}
-.idol-editorial-columns{display:grid;grid-template-columns:minmax(0,45%) minmax(0,55%);gap:18px;padding-top:20px;flex:1}
-.idol-editorial-stat,.idol-editorial-facts{min-width:0}
-.idol-editorial-stat{padding-right:14px;border-right:2px solid #d8cfd5}
-.idol-editorial-stat h3,.idol-editorial-facts h3{color:#fff;background:#b67b9f;font-weight:700;letter-spacing:3px;text-align:center;padding:6px 8px;border-radius:2px;font-size:12px;margin:0 0 16px;text-transform:lowercase}
-.idol-layout-row{display:flex;gap:8px;border-bottom:1px solid #d8d4d6;align-items:flex-start;justify-content:space-between;padding:10px 2px;font-size:11px}
-.idol-layout-row span{flex:0 0 41%;color:#5a4e56;font-weight:800;letter-spacing:.1px}
-.idol-layout-row strong{flex:1;text-align:right;color:#4b414c;font-weight:600;overflow-wrap:anywhere}
-.idol-editorial-colors{display:grid;gap:7px;padding:15px 2px 11px;border-bottom:1px solid #d7ced6}
-.idol-editorial-colors small{font-size:10px;font-weight:800;color:#6d5f6a}
-.idol-editorial-colors>span{display:flex;gap:7px;align-items:center;color:#4b414c;font-size:12px}
-.idol-editorial-colors>span i{width:17px;height:17px;flex:0 0 17px;border-radius:50%;border:1px solid #b4aab2}
-.idol-editorial-zodiac{display:grid;gap:5px;padding:14px 2px 2px}
-.idol-editorial-zodiac h4{font-size:13px;font-weight:850;color:#714f69;margin:0 0 3px}
-.idol-editorial-zodiac>div{font-size:12px;color:#4d4350;font-weight:650;line-height:1.6}
-.idol-editorial-zodiac>div span{margin-right:7px}
-.idol-fact-entry{display:block;margin:0 0 16px;color:#514c53;font-size:12px}
-.idol-fact-entry strong{display:block;font-size:11px;font-weight:800;margin-bottom:3px}
-.idol-fact-entry p{margin:0;font-size:12px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere}
-.idol-editorial-empty{font-size:11px;color:#897d8b;line-height:1.5}
-.idol-editorial-more-heading{margin-top:23px!important;margin-bottom:13px!important}
-.idol-editorial-more{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
-.idol-editorial-more img,.idol-editorial-more button{width:100%;aspect-ratio:1;object-fit:cover;border-radius:12px;overflow:hidden;display:block}
-.idol-editorial-more button{border:0;padding:0;background:#d6c8d8}
-.idol-editorial-more button img{width:100%;height:100%;object-fit:cover}
-.idol-editorial-more .idol-editorial-empty{grid-column:1/-1}
-.idol-editorial-content .idol-empty-photo{min-height:270px}
 
 /* Gallery manager: separate main and circle galleries with featured ordering. */
 .idol-editor{max-width:min(880px,calc(100vw - 30px));width:100%}
@@ -662,35 +531,11 @@ body:has(.social-compose-modal,.profile-feed-overlay){overflow:hidden}
 .crop-actions{display:flex;justify-content:space-between;gap:10px}
 .profile-avatar-preview{height:120px;width:120px;border-radius:50%;overflow:hidden;border:2px solid #d3a8d9;align-self:center;background:#f1e4f2}
 .profile-avatar-preview img{width:100%;height:100%;object-fit:cover}
-@media(max-width:1100px){.idol-editorial-columns{gap:10px}.idol-editorial-stat{padding-right:9px}.idol-editorial-right{padding:15px 17px}.idol-editorial-layout{grid-template-columns:42% 58%}}
-@media(max-width:920px){
- .idol-editorial-layout{grid-template-columns:1fr}
- .idol-editorial-main-image{aspect-ratio:5/4;min-height:260px;max-height:430px}
- .idol-editorial-right{padding:22px}
- .idol-editorial-name{min-height:150px}
- .idol-editorial-avatar{flex-basis:105px;width:105px;height:105px}
- .idol-editorial-title h2{font-size:clamp(28px,6vw,50px)}
- .idol-editorial-columns{grid-template-columns:1fr 1fr;gap:17px}
-}
 @media(max-width:750px){
- .idol-editorial-content{padding:20px 10px 58px}
- .idol-editorial-main-image{max-height:460px}
- .idol-editorial-right{padding:18px 15px}
- .idol-editorial-name{min-height:125px}
- .idol-editorial-avatar{flex:0 0 88px;width:88px;height:88px}
- .idol-editorial-columns{gap:10px}
- .idol-editorial-stat{padding-right:8px}
- .idol-layout-row{font-size:10px}
  .idol-photo-manager-top{align-items:flex-start}
  .idol-photo-manager-item{flex-basis:120px}
 }
 @media(max-width:430px){
- .idol-editorial-title h2{font-size:clamp(24px,8vw,40px)}
- .idol-editorial-avatar{flex:0 0 72px;width:72px;height:72px}
- .idol-editorial-columns{grid-template-columns:1fr;gap:20px}
- .idol-editorial-stat{border-right:0;border-bottom:1px solid #d1c3cf;padding:0 0 17px}
- .idol-editorial-more{grid-template-columns:repeat(4,minmax(0,1fr))}
- .idol-editorial-stat h3,.idol-editorial-facts h3{font-size:11px}
  .crop-editor{padding:16px}
  .crop-stage{margin:8px auto}
 }
@@ -698,80 +543,7 @@ body:has(.social-compose-modal,.profile-feed-overlay){overflow:hidden}
 /* Crop preview dims only outside the selected circular image. */
 .crop-outline{box-shadow:0 0 0 400px #17121b88;}
 
-/* Meet the Idols readability refresh: the larger cropped portrait now leads the
-   biography header, with the member name on the right. */
-.idol-editorial-content .idol-directory-intro .eyebrow{font-size:12px;letter-spacing:1.6px}
-.idol-editorial-content .idol-directory-intro h1{font-size:clamp(28px,3.1vw,38px)}
-.idol-directory-nav-title small{font-size:11px}
-.idol-nav-team .idol-team-toggle{font-size:16px}
-.idol-nav-members button{font-size:15px;line-height:1.35}
-.idol-editorial-name{min-height:0;display:flex;align-items:center;padding:5px 0 19px}
-.idol-editorial-title-row{display:flex;align-items:center;justify-content:space-between;width:100%;gap:clamp(14px,2.1vw,27px)}
-.idol-editorial-name .idol-editorial-avatar{
-  flex:0 0 clamp(130px,15vw,205px);width:clamp(130px,15vw,205px);
-  height:clamp(130px,15vw,205px);border-width:5px;
-}
-.idol-editorial-name .idol-editorial-title{flex:1;min-width:0;padding:0;text-align:center;display:grid;align-content:center;justify-items:center;gap:13px}
-.idol-editorial-name .idol-editorial-title h2{
-  font:400 clamp(29px,3.7vw,53px)/1.08 Georgia,'Times New Roman',serif;
-  letter-spacing:1px;overflow-wrap:anywhere;text-align:center;margin:0;
-}
-.idol-editorial-name .idol-editorial-team{
-  display:inline-block;max-width:none;margin:0;font-size:12px;
-  line-height:1.3;padding:8px 13px;letter-spacing:1.5px;
-}
-.idol-editorial-stat h3,.idol-editorial-facts h3{font-size:15px;padding:8px 10px;letter-spacing:2px}
-.idol-layout-row{font-size:14px;line-height:1.45;padding:12px 2px;gap:8px}
-.idol-layout-row span{flex-basis:43%;font-size:12px;line-height:1.5}
-.idol-layout-row strong{font-size:14px;line-height:1.5}
-.idol-editorial-colors{padding:17px 0;gap:12px}
-.idol-editorial-colors small{font-size:13px;letter-spacing:.5px}
-.idol-editorial-color-row{display:flex;flex-flow:row wrap;gap:14px;align-items:flex-start}
-.idol-editorial-colors .idol-editorial-color-choice{display:flex;flex:1 1 78px;min-width:0;align-items:center;gap:9px;font-size:13px;font-weight:650;line-height:1.35;overflow-wrap:anywhere}
-.idol-editorial-colors .idol-editorial-color-choice i{display:block;width:34px;height:34px;flex:0 0 34px;border-radius:50%;border:2px solid #fff;outline:1px solid #b2a5b1;box-shadow:0 2px 5px #5d456333}
-.idol-editorial-zodiac{display:block;padding:19px 2px 8px}
-.idol-editorial-zodiac h4{font-size:16px;text-align:center;margin:0 0 14px;color:#654463}
-.idol-zodiac-triangle{display:flex;flex-direction:column;gap:13px;width:100%;font-size:14px}
-.idol-zodiac-triangle strong{font-size:14px;font-weight:750;overflow-wrap:anywhere}
-.idol-zodiac-sun{display:flex;align-items:center;gap:7px;justify-content:center;text-align:center;min-width:0}
-.idol-zodiac-base{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;align-items:start;justify-content:space-between}
-.idol-zodiac-base>div{display:flex;flex-direction:column;gap:3px;text-align:center;align-items:center;min-width:0}
-.idol-zodiac-base>div:only-child{grid-column:1 / -1}
-.idol-zodiac-base span{font-size:19px;line-height:1.2}
-.idol-zodiac-sun span{font-size:21px;line-height:1.2}
-.idol-fact-entry{font-size:14px;line-height:1.55}
-.idol-fact-entry strong{font-size:14px;margin-bottom:5px}
-.idol-fact-entry p{font-size:14px;line-height:1.6}
-.idol-editorial-empty{font-size:14px;line-height:1.6}
-.idol-editorial-stat,.idol-editorial-facts{min-width:0}
-.idol-editorial-counter{font-size:13px}
 .idol-photo-manager-top small,.idol-photo-manager-item>small,.idol-photo-from-gallery small{font-size:12px}
-@media (max-width:1100px){
- .idol-editorial-name .idol-editorial-avatar{flex-basis:clamp(116px,14vw,170px);width:clamp(116px,14vw,170px);height:clamp(116px,14vw,170px)}
- .idol-editorial-name .idol-editorial-title h2{font-size:clamp(27px,3.6vw,43px)}
- .idol-editorial-columns{gap:14px}
- .idol-layout-row{font-size:13px}
-}
-@media (max-width:920px){
- .idol-editorial-name .idol-editorial-avatar{flex:0 0 clamp(145px,24vw,205px);width:clamp(145px,24vw,205px);height:clamp(145px,24vw,205px)}
- .idol-editorial-name .idol-editorial-title h2{font-size:clamp(31px,5vw,53px)}
-}
-@media (max-width:750px){
- .idol-editorial-right{padding:19px 17px}
- .idol-editorial-name .idol-editorial-avatar{flex:0 0 clamp(108px,27vw,160px);width:clamp(108px,27vw,160px);height:clamp(108px,27vw,160px)}
- .idol-editorial-name .idol-editorial-title h2{font-size:clamp(24px,5vw,38px)}
- .idol-editorial-name .idol-editorial-team{font-size:11px}
- .idol-editorial-stat h3,.idol-editorial-facts h3{font-size:14px}
- .idol-layout-row,.idol-layout-row strong,.idol-fact-entry p{font-size:14px}
-}
-@media (max-width:430px){
- .idol-editorial-name .idol-editorial-avatar{flex:0 0 clamp(100px,28vw,135px);width:clamp(100px,28vw,135px);height:clamp(100px,28vw,135px)}
- .idol-editorial-name .idol-editorial-title h2{font-size:clamp(21px,6vw,32px)}
- .idol-editorial-name .idol-editorial-team{font-size:10px;letter-spacing:.8px}
- .idol-zodiac-triangle strong{font-size:15px}
- .idol-editorial-color-row{gap:10px}
- .idol-editorial-colors .idol-editorial-color-choice{flex:1 1 112px}
-}
 
 /* React post composer: an optional square cover for the profile grid only. */
 .social-compose-modal{max-width:610px}

@@ -8,7 +8,7 @@ export const NAV=[
  {id:'drops',name:'Card Drops',icon:'drops'},
  {id:'community',name:'Social',icon:'community'},
  {id:'rankings',name:'Fan Rankings',icon:'trophy'},
- {id:'idols',name:'Meet the Idols',icon:'profile'},
+ {id:'idols',name:'Idol Profiles',icon:'profile'},
  {id:'messages',name:'Messages',icon:'messages',legacy:true},
  {id:'shop',name:'Shop',icon:'shop'},
  {id:'vip',name:'VIP Rewards',icon:'trophy'},

@@ -15,8 +15,10 @@ import {DropsPage} from './drops';
 import {DiaryPage} from './diary';
 import {dateTime,number} from './api';
 import {mailDestination} from './navigation.mjs';
+import {FanProvider,useFans} from './fan-state';
 import './app.css';
 import './experience.css';
+import './community.css';
 function Mailbox(){
  const {data,markMail,setMailOpen,navigate,message,setSelectedStreamId,setSelectedProfile}=useApp();
  const items=data?.mailbox?.items||[];
@@ -38,6 +40,9 @@ function Mailbox(){
 }
 const BOTTOM=['home','collection','messages','community','shop','profile'];
 function AppShell(){
+ const {counts}=useFans();
+ const fanUpdates=counts.unread+counts.requests;
+ const chatBadge=fanUpdates>0&&<b className="fan-notice" aria-label={fanUpdates+' new fan updates'}>{fanUpdates>99?'99+':fanUpdates}</b>;
  const {data,route,navigate,mailOpen,setMailOpen,loading,error,refresh,setError,setSelectedProfile}=useApp(),[menuOpen,setMenuOpen]=useState(false);
  const me=data?.me,mailCount=data?.mailbox?.unread||0,eventCount=data?.liveEvents?.newCount||0;
  const drawer=useRef(null),menuButton=useRef(null),mailButton=useRef(null);
@@ -79,7 +84,7 @@ function AppShell(){
   if(page==='profile')setSelectedProfile(null);
   navigate(page);
  }
- const navLink=(entry,className='')=><button key={entry.id} className={'nav-link '+className+(route===entry.id?' active':'')} onClick={()=>switchTo(entry.id)} aria-current={route===entry.id?'page':undefined}><Icon name={entry.icon} size={20}/><span>{entry.name}</span>{entry.id==='events'&&eventCount>0&&<i className="nav-dot" aria-label={eventCount+' new Events'}/>}</button>;
+ const navLink=(entry,className='')=><button key={entry.id} className={'nav-link '+className+(route===entry.id?' active':'')} onClick={()=>switchTo(entry.id)} aria-current={route===entry.id?'page':undefined}><Icon name={entry.icon} size={20}/><span>{entry.name}</span>{entry.id==='messages'&&chatBadge}{entry.id==='events'&&eventCount>0&&<i className="nav-dot" aria-label={eventCount+' new Events'}/>}</button>;
  return <div className="react-app">
   <aside ref={drawer} id="fan-navigation" inert={mailOpen} aria-label="Fan club navigation" className={'react-sidebar '+(menuOpen?'menu-open':'')}>
    <button className="drawer-close" onClick={()=>setMenuOpen(false)} aria-label="Close menu"><Icon name="x"/></button>
@@ -104,7 +109,7 @@ function AppShell(){
     {route==='home'?<HomePage/>:route==='collection'?<CollectionPage/>:route==='drops'?<DropsPage/>:route==='diary'?<DiaryPage/>:route==='shop'?<ShopPage/>:route==='community'?<SocialPage/>:route==='rankings'?<RankingsPage/>:route==='events'?<EventsPage/>:route==='live'?<LivePage/>:route==='profile'?<ProfilePage/>:route==='idols'?<MeetIdolsPage/>:route==='vip'?<VIPPage/>:route==='messages'?<MessagesPage/>:<LegacyPage route={route}/>}
    </div>
   </div>
-  <nav inert={menuOpen||mailOpen} className="react-bottom-nav" aria-label="Bottom navigation">{BOTTOM.map(id=>{const entry=NAV.find(x=>x.id===id);return <button key={id} className={route===id?'active':''} onClick={()=>switchTo(id)} aria-current={route===id?'page':undefined}><Icon name={entry.icon} size={21}/><small>{entry.name}</small></button>;})}</nav>
+  <nav inert={menuOpen||mailOpen} className="react-bottom-nav" aria-label="Bottom navigation">{BOTTOM.map(id=>{const entry=NAV.find(x=>x.id===id);return <button key={id} className={route===id?'active':''} onClick={()=>switchTo(id)} aria-current={route===id?'page':undefined}><Icon name={entry.icon} size={21}/><small>{entry.name}</small>{id==='messages'&&chatBadge}</button>;})}</nav>
   {menuOpen&&<div className="menu-scrim" onClick={()=>setMenuOpen(false)} role="presentation"/>}
   {mailOpen&&<Mailbox/>}
  </div>;
@@ -115,4 +120,4 @@ class ErrorBoundary extends React.Component{
  componentDidCatch(error,info){console.error('USA50 React render error',error,info);}
  render(){return this.state.error?<div className="react-loading"><div>✧</div><h2>Something went wrong</h2><p>{this.state.error.message}</p><button className="action primary" onClick={()=>{this.setState({error:null});window.location.reload();}}>Reload USA50</button><a href="/index.html">Open original app</a></div>:this.props.children;}
 }
-createRoot(document.getElementById('root')).render(<ErrorBoundary><AppProvider><AppShell/></AppProvider></ErrorBoundary>);
+createRoot(document.getElementById('root')).render(<ErrorBoundary><AppProvider><FanProvider><AppShell/></FanProvider></AppProvider></ErrorBoundary>);

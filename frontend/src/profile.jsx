@@ -6,6 +6,8 @@ import {api,dateLabel,number} from './api';
 import {CropPhoto,preparePhoto,PROFILE_IMAGE_ACCEPT} from './photo-crop';
 import {PostCard} from './social';
 import {profileTabs,profilePosts} from './social-browsing.mjs';
+import {FriendActions} from './fan-messages';
+import {isFan} from './fan-state';
 function AccountAccess(){
  const {signIn,message}=useApp();
  const [mode,setMode]=useState('login'),[email,setEmail]=useState(''),[password,setPassword]=useState(''),[displayName,setDisplayName]=useState(''),[busy,setBusy]=useState(false);
@@ -151,7 +153,7 @@ function ProfileEmbedPreview({post}){
 function ProfilePostTile({post,onOpen}){
  return <div className="profile-post-tile">
   <button type="button" className="profile-post-open" onClick={()=>onOpen(post.id)} aria-label={'View '+(post.caption||'post')+' in scrolling profile feed'}>
-   <PostThumbnail post={post}/><small>{post.caption?.slice(0,64)}</small>
+   {post.embedKind==='text'?<span className="text-post-tile"><Icon name="messages" size={18}/><span dir="auto">{post.caption}</span></span>:<><PostThumbnail post={post}/><small>{post.caption?.slice(0,64)}</small></>}
   </button>
  </div>;
 }
@@ -186,42 +188,73 @@ function ProfilePostFeed({profile,posts,selectedPostId,onClose,profiles,section}
  </div>,document.body);
 }
 export function ProfilePage(){
- const {data,selectedProfile,setSelectedProfile}=useApp();
+ const {data,selectedProfile,setSelectedProfile}=useApp(),[lookup,setLookup]=useState(null);
  const me=data?.me;
- if(!me)return <AccountAccess/>;
- const idolMember=selectedProfile?.startsWith('idol:')?data?.members?.find(x=>x.id===selectedProfile.slice(5)):null;
- const virtualIdol=idolMember?{id:selectedProfile,verifiedIdol:true,displayName:idolMember.name,handle:idolMember.name.replace(/[^a-z0-9]/gi,''),idolId:idolMember.id,oshiCount:0,bio:'Official '+idolMember.team+' idol'}:null;
- const profile=selectedProfile?(data?.social?.profiles?.[selectedProfile]||virtualIdol):data?.social?.myProfile;
+ const known=data?.social?.profiles?.[selectedProfile];
+ const needsLookup=Boolean(isFan(me)&&selectedProfile&&!known&&!selectedProfile.startsWith('idol:'));
+ useEffect(()=>{
+  if(!needsLookup)return;
+  const ctl=new AbortController();setLookup(null);
+  api('/api/fans/profile?userId='+encodeURIComponent(selectedProfile),{signal:ctl.signal})
+   .then(result=>{if(!ctl.signal.aborted&&result.uid===me.id)setLookup({id:selectedProfile,profile:result.profile});})
+   .catch(()=>{if(!ctl.signal.aborted)setLookup({id:selectedProfile,profile:null});});
+  return ()=>ctl.abort();
+ },[needsLookup,selectedProfile,me?.id,data?.social]);
+ if(!me&&!known?.verifiedIdol)return <AccountAccess/>;
+ if(needsLookup&&lookup?.id!==selectedProfile)return <div className="view" role="status">Opening profile…</div>;
+ const virtualId=selectedProfile?.startsWith('idol:')?selectedProfile.slice(5):null;
+ const memberId=virtualId||(selectedProfile?known:data.social.myProfile)?.idolId;
+ const idolMember=data.members.find(x=>x.id===memberId);
+ const virtualIdol=virtualId&&idolMember?{id:selectedProfile,verifiedIdol:true,displayName:idolMember.name,handle:idolMember.name.replace(/[^a-z0-9]/gi,''),idolId:idolMember.id,oshiCount:0,bio:''}:null;
+ const profile=selectedProfile?(known||virtualIdol||(needsLookup&&lookup?.profile)):data?.social?.myProfile;
  if(!profile)return <Empty title="Profile unavailable" action={<button className="action secondary" onClick={()=>setSelectedProfile(null)}>My profile</button>}/>;
  // Switching profiles on this route must clear the previous grid, feed and editor.
  return <ProfileDetails key={profile.id} profile={profile} idolMember={idolMember} virtualIdol={virtualIdol}/>;
 }
 function ProfileDetails({profile,idolMember,virtualIdol}){
- const {data,setSelectedProfile,navigate,signOut,run,message}=useApp();
+ const {data,setSelectedProfile,setSelectedIdolId,navigate,signOut,run,message}=useApp();
  const [editing,setEditing]=useState(false),[tab,setTab]=useState('posts'),[feedStart,setFeedStart]=useState(null);
- const own=data.me.id===profile.id,isIdol=profile.verifiedIdol;
- const tabs=profileTabs(profile,data.me.id);
- const items=profilePosts(data.social||{},profile,data.me.id,tab);
- async function follow(){if(virtualIdol){message('This idol has not activated their profile yet.');return;}try{await run('/api/social/follow',{userId:profile.id});}catch(err){message(err.message);}}
+ const own=data.me?.id===profile.id,isIdol=profile.verifiedIdol;
+ const tabs=profileTabs(profile,data.me?.id);
+ const items=profilePosts(data.social||{},profile,data.me?.id,tab);
+ async function follow(){if(!data.me){setSelectedProfile(null);return;}if(virtualIdol){message('This idol has not activated their profile yet.');return;}try{await run('/api/social/follow',{userId:profile.id});}catch(err){message(err.message);}}
  function openOshi(id){const idol=Object.values(data?.social?.profiles||{}).find(p=>p?.verifiedIdol&&p.idolId===id);
   navigate('profile');setSelectedProfile(idol?.id||'idol:'+id);
  }
  return <main className="view profile-view">
   {own&&data.me.mustChangePassword&&<TemporaryPasswordForm/>}
-  {!own&&<button className="text-link profile-back" onClick={()=>setSelectedProfile(null)}><Icon name="back" size={16}/> My profile</button>}
+  {!own&&<button className="text-link profile-back" onClick={()=>setSelectedProfile(null)}><Icon name="back" size={16}/> {data.me?'My profile':'Sign in'}</button>}
+  {isIdol?<section className="official-identity">
+   <div className="official-portrait"><Avatar member={idolMember} profile={profile} size="xl" withAward/></div>
+   <div className="official-person">
+    <span className="eyebrow">Official idol profile</span>
+    <h1>{idolMember?.name||profile.displayName} <VerifiedStar profile={profile}/></h1>
+    <p>@{profile.handle} · {idolMember?.team||'USA50'}</p>
+   </div>
+   <div className="oshi-total"><strong>{number(profile.oshiCount||0)}</strong><span>Oshi fans</span></div>
+   {profile.bio&&profile.bio!=='Sharing my USA50 fan moments ♡'&&<p className="official-bio">{profile.bio}</p>}
+   {idolMember&&<div className="official-profile-links">
+    <button className="action secondary" onClick={()=>{setSelectedIdolId(idolMember.id);navigate('idols',idolMember.id);}}>View biography <Icon name="chevron" size={15}/></button>
+    {isFan(data.me)&&<button className="action secondary" onClick={()=>navigate('messages','idol:'+idolMember.id)}><Icon name="messages" size={16}/>Idol messages</button>}
+   </div>}
+  </section>:<>
   <div className="profile-head">
    <div className="profile-name"><h1>@{profile.handle}</h1><VerifiedStar profile={profile}/></div>
    {own&&<button className="icon-round" aria-label="Edit settings" onClick={()=>setEditing(true)}><Icon name="settings"/></button>}
   </div>
   <div className="profile-top"><Avatar member={idolMember} profile={profile} size="xl" withAward/>
-   <div className={'profile-stats'+(isIdol?' idol-stats':'')}>
-    {isIdol?<div><strong>{number(profile.oshiCount||0)}</strong><small>Oshi fans ♡</small></div>:<><div><strong>{profile.postsCount||0}</strong><small>Posts</small></div><div><strong>{number(profile.followers||0)}</strong><small>Followers</small></div><div><strong>{number(profile.following||0)}</strong><small>Following</small></div></>}
+   <div className="profile-stats">
+    <div><strong>{profile.postsCount||0}</strong><small>Posts</small></div><div><strong>{number(profile.followers||0)}</strong><small>Followers</small></div><div><strong>{number(profile.following||0)}</strong><small>Following</small></div>
    </div>
   </div>
   <div className="profile-bio"><strong>{profile.displayName}</strong><p>{profile.bio||'Part of the USA50 universe ♡'}</p>
-   {!isIdol&&<div className="profile-badges">{Number(profile.vipRank)>0&&<button type="button" className="vip-badge-button" onClick={()=>navigate('vip')} title="View VIP benefits and progress"><VipBadge level={profile.vipRank}/></button>}<button type="button" className={'rank-badge-link rank-tone-'+rankTone(profile.rank)} onClick={()=>navigate('rankings')} title="View the top 100 fan rankings"><Badge>♛ {profile.rank?'Rank #'+profile.rank:'Unranked'} <Icon name="chevron" size={12}/></Badge></button><Badge>{number(profile.fanXP)} Fan XP</Badge>{(profile.oshiIds||[]).map(id=><button key={id} className="oshi-profile-link" type="button" onClick={()=>openOshi(id)} title="Open oshi profile"><Badge tone="pink">♡ {data?.members?.find(m=>m.id===id)?.name||id} Oshi <Icon name="chevron" size={12}/></Badge></button>)}</div>}
+   <div className="profile-badges">{Number(profile.vipRank)>0&&<button type="button" className="vip-badge-button" onClick={()=>navigate('vip')} title="View VIP benefits and progress"><VipBadge level={profile.vipRank}/></button>}<button type="button" className={'rank-badge-link rank-tone-'+rankTone(profile.rank)} onClick={()=>navigate('rankings')} title="View the top 100 fan rankings"><Badge>♛ {profile.rank?'Rank #'+profile.rank:'Unranked'} <Icon name="chevron" size={12}/></Badge></button><Badge>{number(profile.fanXP)} Fan XP</Badge>{(profile.oshiIds||[]).map(id=><button key={id} className="oshi-profile-link" type="button" onClick={()=>openOshi(id)} title="Open oshi profile"><Badge tone="pink">♡ {data?.members?.find(m=>m.id===id)?.name||id} Oshi <Icon name="chevron" size={12}/></Badge></button>)}</div>
   </div>
-  <div className="row-actions profile-buttons">{own?<><button className="action secondary" onClick={()=>setEditing(true)}>Edit profile / Oshi settings</button><button className="action soft" onClick={signOut}>Sign out</button></>:<button className="action primary" onClick={follow}>{profile.isFollowing?'Following':'Follow +'}</button>}</div>
+  </>}
+  <div className="row-actions profile-buttons">{own?<><button className="action secondary" onClick={()=>setEditing(true)}>{isIdol?'Edit idol profile':'Edit profile / Oshi settings'}</button>{isFan(data.me)&&<button className="action secondary" onClick={()=>navigate('messages','friends')}><Icon name="community" size={16}/>Friends</button>}<button className="action soft" onClick={signOut}>Sign out</button></>:<>
+   {!virtualIdol&&<button className="action primary" onClick={follow}>{!data.me?'Sign in to follow':profile.isFollowing?'Following':'Follow +'}</button>}
+   <FriendActions person={profile} details/>
+  </>}</div>
   {tabs.length>1&&<div className="segmented-tabs profile-tabs" role="group" aria-label="Profile posts">{tabs.map(([key,name])=><button key={key} className={tab===key?'selected':''} aria-pressed={tab===key} onClick={()=>{setFeedStart(null);setTab(key);}}>{name}</button>)}</div>}
   {items.length?<div className="profile-post-grid">{items.map(post=><ProfilePostTile key={post.id} post={post} onOpen={setFeedStart}/>)}</div>:<Empty title="No posts in this section" detail={tab==='saved'?'Tap Save on a post to find it here.':isIdol&&tab==='hashtag'?'Posts with #'+profile.handle+' will appear here.':'This section is empty.'}/>}
   {feedStart&&items.length>0&&<ProfilePostFeed profile={profile} section={tabs.find(([key])=>key===tab)?.[1]} posts={items} selectedPostId={feedStart} profiles={data?.social?.profiles||{}} onClose={()=>setFeedStart(null)}/>}

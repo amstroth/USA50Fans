@@ -17,7 +17,7 @@
    return '<section class="glass panel social-tutorial">'+
      '<div class="social-tutorial-top"><div><span class="eyebrow">WELCOME TO THE FAN UNIVERSE</span><h2>Share. Shine. Earn. ✧</h2></div><button class="text-btn" data-action="social-tour-dismiss" aria-label="Hide tutorial">✕</button></div>'+
      '<div class="social-tutorial-grid">'+
-       '<div><b>01 · Share your edit</b><p>Post a link to a public TikTok or Instagram edit, fancam or fan photo. Eligible posts earn <strong>50 Pull Points</strong> (first two per day) plus Fan XP.</p></div>'+
+       '<div><b>01 · Share a post</b><p>Write a text post or share your own TikTok or Instagram post. Eligible posts earn <strong>50 Pull Points</strong> (first two per day) plus Fan XP.</p></div>'+
        '<div><b>02 · Collect votes</b><p>Get upvotes from USA50 fans. Every <strong>100 qualifying upvotes</strong> across your posts grants one <strong>Fancall Entry Ticket</strong> in this preview.</p></div>'+
        '<div><b>03 · Climb the ranks</b><p>Earn Fan XP to reach BigFan, SuperFan and UltraFan. Higher ranks unlock proposed sneak peeks, shop discounts and ticket priority.</p></div>'+
      '</div><p class="social-fineprint">Tickets and perks are demo previews, not live contest entries. External-platform likes do not count; only in-app votes do. Community content is subject to moderation.</p></section>';
@@ -50,7 +50,7 @@
         (store?.me?.role==='idol'&&store?.me?.id!==p.authorId?'<button class="usa50-idol-heart-action '+(p.myHeart?'hearted':'')+'" data-action="usa50-idol-heart" data-value="'+e(p.id)+'" aria-label="Heart this post">♥</button>':'')+
         (p.heartedBy?.length?'<span class="usa50-hearted-by">Hearted by '+e(p.heartedBy.map(x=>x.name).join(p.heartedBy.length===2?' and ':', '))+'</span>':'')+
         '</span>'+'<button class="social-repost-action" data-action="usa50-repost" data-value="'+e(p.id)+'" aria-label="Repost">↻ Repost</button><button class="social-save-action" data-action="usa50-save" data-value="'+e(p.id)+'" aria-label="Save">'+((getSocial().savedPostIds||[]).includes(p.id)?'🔖 Saved':'▯ Save')+'</button></div>'+
-       '<div class="social-post-links"><a href="'+e(p.url)+'" target="_blank" rel="noopener noreferrer">Open on '+e(p.platform)+' ↗</a>'+
+       '<div class="social-post-links">'+(p.url?'<a href="'+e(p.url)+'" target="_blank" rel="noopener noreferrer">Open on '+e(p.platform)+' ↗</a>':'')+
        (isMine?'':isAdmin?'<button class="text-btn" data-action="social-admin-hide" data-value="'+e(p.id)+'">Remove</button>':'<button class="text-btn" data-action="social-report" data-value="'+e(p.id)+'">Report</button>')+
        '</div></div></article>';
  }
@@ -71,7 +71,7 @@
    const text=socialTab==='top'?'Top Posts':socialTab==='following'?'Following':socialTab==='fansites'?'Fansite Posts':'';
    return special+'<div class="social-section-heading social-feed-count"><div>'+(text?'<h2>'+text+'</h2>':'')+'<small>'+(posts.length>0?posts.length+' posts':'New content will appear here')+'</small></div></div><button class="btn social-compose-fab" data-action="social-new-post" aria-label="Share an Edit" title="Share an Edit">'+icon('plus',24)+'</button>'+
       (posts.length?'<div class="social-feed">'+posts.slice(0,20).map(p=>socialPost(p)).join('')+'</div>':
-       '<div class="glass panel social-empty"><strong>No posts in this section yet ♡</strong><p>Share your favorite USA50 edit using an original Instagram or TikTok link, or follow other fans.</p><button class="btn secondary" data-action="social-new-post">Share content</button></div>');
+       '<div class="glass panel social-empty"><strong>No posts in this section yet ♡</strong><p>Share a thought, post a link or follow other fans.</p><button class="btn secondary" data-action="social-new-post">Share content</button></div>');
  }
  function rewardTierCards(){
    const rows=[
@@ -103,7 +103,7 @@
       '<div class="social-profile-foot"><span class="social-mini-badge">VIP '+e(person.vipLevel)+'</span><span class="social-mini-badge">'+person.fanXP+' Fan XP</span>'+
       (own?'<button class="btn secondary tiny" data-action="social-edit-bio">Edit bio</button>':store.me?'<button class="btn tiny" data-action="social-follow" data-value="'+e(person.id)+'">'+(person.isFollowing?'Following ✓':'Follow +')+'</button>':'')+'</div></section>'+
       '<div class="social-section-heading"><h2>Fan content grid</h2><small>'+posts.length+' posts</small></div>'+
-      (posts.length?'<div class="social-profile-grid">'+posts.map(p=>'<button class="social-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'"><span class="social-platform-icon">'+(p.platform==='TikTok'?'♪':'◎')+'</span><strong>'+e(p.caption)+'</strong><small>▲ '+p.upvotes+' · '+e(p.platform)+'</small></button>').join('')+'</div>':'<div class="glass panel">No public posts yet.</div>');
+      (posts.length?'<div class="social-profile-grid">'+posts.map(p=>'<button class="social-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'"><span class="social-platform-icon">'+(p.embedKind==='text'?'Aa':p.platform==='TikTok'?'♪':'◎')+'</span><strong>'+e(p.caption)+'</strong><small>▲ '+p.upvotes+' · '+e(p.platform)+'</small></button>').join('')+'</div>':'<div class="glass panel">No public posts yet.</div>');
  }
  const oldCommunity=communityScreen;
  communityScreen=function(){
@@ -124,9 +124,9 @@
  function newSocialPostModal(){
    if(!store.me)return showModal('Join the community','<p class="lead">Create a free USA50 fan account before sharing your fan content.</p><button class="btn" data-go="profile">Join free</button>');
    const isFansite=getSocial().myProfile?.fansite;
-   showModal('Share your USA50 edit ♡','<p class="lead">Paste a TikTok or Instagram link directly from the Share button (short links work too). Fans can open your original post on its platform.</p>'+
-      '<form id="social-post-form" class="form-grid"><div class="form-field"><label>Your caption</label><textarea name="caption" required maxlength="650" minlength="6" placeholder="My new USA50 edit… ♡"></textarea></div>'+
-      '<div class="form-field"><label>Original TikTok or Instagram URL</label><input name="url" type="url" inputmode="url" required placeholder="https://vt.tiktok.com/... or instagram.com/reel/..."><small>Short links (vt.tiktok.com, vm.tiktok.com) and Instagram share links are supported.</small></div>'+
+   showModal('New post','<p class="lead">Write a text post or include a link to your own TikTok or Instagram post.</p>'+
+      '<form id="social-post-form" class="form-grid"><div class="form-field"><label>Post text</label><textarea name="caption" required maxlength="650" placeholder="What’s on your mind?"></textarea></div>'+
+      '<div class="form-field"><label>TikTok or Instagram link (optional)</label><input name="url" type="url" inputmode="url" placeholder="https://vt.tiktok.com/... or instagram.com/reel/..."><small>Short links (vt.tiktok.com, vm.tiktok.com) and Instagram share links are supported.</small></div>'+
       '<div class="form-field"><label>Publish in</label><select name="category"><option value="fan">Fan Content</option>'+
       (isFansite?'<option value="fansite">Approved Fansites</option>':'')+'</select></div>'+
       '<p class="social-fineprint">Earn 50 demo Pull Points on each of your first two qualifying posts daily, plus Fan XP. Public links and original content only; 5 posts per day maximum.</p><button class="btn" type="submit">Share post</button></form>');

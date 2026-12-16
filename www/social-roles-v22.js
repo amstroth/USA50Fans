@@ -8,7 +8,7 @@ function verified(){
  return window.USA50VerifiedBadge?.({verifiedIdol:true})||'★';
 }
 function previewPost(p){
- const image=p.thumbnailUrl&&/^https:\/\//.test(p.thumbnailUrl)?'<img loading="lazy" alt="Shared social post" src="'+e(p.thumbnailUrl)+'">':
+ const image=p.embedKind==='text'?'<span class="usa50-text-tile">'+e(p.caption)+'</span>':p.thumbnailUrl&&/^https:\/\//.test(p.thumbnailUrl)?'<img loading="lazy" alt="Shared social post" src="'+e(p.thumbnailUrl)+'">':
  p.platform==='TikTok'&&/^\d{12,25}$/.test(p.embedId||'')?'<iframe title="TikTok shared post" loading="lazy" tabindex="-1" src="https://www.tiktok.com/player/v1/'+e(p.embedId)+'?controls=0&autoplay=0"></iframe>':
  '<span class="usa50-no-image">'+(p.platform==='TikTok'?'♪':'◎')+'</span>';
  return '<button class="usa50-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'" aria-label="Open post">'+image+'</button>';
@@ -55,6 +55,12 @@ function enhanceProfile(html,person,own){
    const notice='<div class="usa50-heart-notifications"><strong>New idol hearts ✦</strong>'+unread.slice(0,8).map(n=>'<p>♥ '+e(n.text)+'</p>').join('')+'<button class="btn tiny secondary" data-action="usa50-notifications-read">Mark read</button></div>';
    root.querySelector('.usa50-profile-title')?.insertAdjacentHTML('afterend',notice);
   }
+ }
+ const profileTitle=root.querySelector('.usa50-profile-title');
+ if(person.verifiedIdol&&person.idolId){
+  profileTitle?.insertAdjacentHTML('afterend','<a class="text-btn" href="/react/#/idols/'+encodeURIComponent(person.idolId)+'">Official idol profile · View biography</a>');
+ }else if(own&&store.me&&(store.me.role||'fan')==='fan'){
+  profileTitle?.insertAdjacentHTML('afterend','<a class="text-btn" href="/react/#/messages/friends">Find fans and chat</a>');
  }
  return root.innerHTML;
 }

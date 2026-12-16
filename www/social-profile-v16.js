@@ -10,6 +10,7 @@ function pictures(person){
  return '<span class="usa50-avatar-frame ring-'+ring+'"><span class="usa50-avatar-inner">'+(person?.avatarUrl?'<img src="'+e(person.avatarUrl)+'" alt="Profile picture">':'<span>'+e((person?.displayName||'F').charAt(0).toUpperCase())+'</span>')+'</span></span>';
 }
 function postPreview(post){
+ if(post.embedKind==='text')return '<span class="usa50-text-tile">'+e(post.caption)+'</span>';
  const thumbnail=typeof post.thumbnailUrl==='string' && /^https:\/\//i.test(post.thumbnailUrl)?post.thumbnailUrl:null;
  if(thumbnail)return '<img class="usa50-profile-thumb" src="'+e(thumbnail)+'" alt="Thumbnail for '+e(post.caption||'shared post')+'" loading="lazy" referrerpolicy="no-referrer" onerror="this.hidden=true">';
  // TikTok embeds show the video's original poster when provider thumbnail metadata is unavailable.
@@ -24,7 +25,7 @@ function postPreview(post){
 }
 function gridPosts(person,tab){
  const posts=(store?.social?.posts||[]).filter(p=>tab==='saved'?(store?.social?.savedPostIds||[]).includes(p.id):tab==='reposts'?p.authorId===person.id&&!!p.repostOf:p.authorId===person.id&&!p.repostOf).slice().reverse();
- return posts.length?'<div class="usa50-profile-grid">'+posts.map(p=>'<button class="usa50-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'" aria-label="Open shared post">'+postPreview(p)+'<span class="usa50-profile-platform">'+(p.platform==='TikTok'?'♪':'◎')+'</span></button>').join('')+'</div>':'<p class="usa50-profile-empty">No '+(tab==='reposts'?'reposts':tab==='saved'?'saved posts':'posts')+' yet.</p>';
+ return posts.length?'<div class="usa50-profile-grid">'+posts.map(p=>'<button class="usa50-profile-tile" data-action="social-open-post" data-value="'+e(p.id)+'" aria-label="Open shared post">'+postPreview(p)+'<span class="usa50-profile-platform">'+(p.embedKind==='text'?'Aa':p.platform==='TikTok'?'♪':'◎')+'</span></button>').join('')+'</div>':'<p class="usa50-profile-empty">No '+(tab==='reposts'?'reposts':tab==='saved'?'saved posts':'posts')+' yet.</p>';
 }
 window.USA50RenderFanProfile=function(person,own){
  if(!person)return '<p class="lead">This profile is unavailable.</p>';

@@ -1,6 +1,10 @@
 import React from 'react';
 import {dateLabel,number} from './api';
 const paths={
+ search:<><circle cx="10" cy="10" r="7"/><path d="m15.5 15.5 5 5"/></>,
+ send:<path d="m21 3-7 18-3-8-8-3zM11 13 21 3"/>,
+ info:<><circle cx="12" cy="12" r="9"/><path d="M12 16v-5m0-3v-.2"/></>,
+ flag:<><path d="M5 21V4m0 1c5-5 9 4 15-1v10c-6 5-10-4-15 1"/></>,
  home:<><path d="m3 10 9-7 9 7v10a1 1 0 0 1-1 1h-5v-7H9v7H4a1 1 0 0 1-1-1z"/></>,
  collection:<><rect x="4" y="6" width="13" height="14" rx="2"/><rect x="8" y="3" width="13" height="14" rx="2"/></>,
  drops:<><path d="M12 2 14.7 9.3 22 12l-7.3 2.7L12 22l-2.7-7.3L2 12l7.3-2.7z"/></>,
